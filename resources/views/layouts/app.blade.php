@@ -78,21 +78,67 @@
             transition: background-color 0.15s ease, color 0.15s ease !important;
         }
 
-        /* Asegurar dimensiones estrictas y contención del logotipo en el navbar lateral */
-        .navbar-vertical .navbar-brand {
-            padding: 0.75rem 1rem;
+        /* Contenedor del logotipo en el navbar lateral: centrado y con mayor presencia visual */
+        aside.navbar-vertical .navbar-brand {
+            display: flex !important;
+            align-items: safe center !important;
+            justify-content: center !important;
+            margin-inline: 0 !important;
+            padding-block: 0.75rem !important;
+            padding-inline: 0.75rem !important;
+            max-inline-size: 100%;
+        }
+        aside.navbar-vertical .navbar-brand > a {
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 60px;
-            max-width: 100%;
-            overflow: hidden;
+            inline-size: 100%;
+            max-inline-size: 100%;
+            text-decoration: none;
         }
-        .navbar-vertical .navbar-brand a {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            max-width: 100%;
+        @media (min-width: 768px) {
+            aside.navbar-vertical.navbar-expand-md > .container-fluid {
+                align-items: stretch;
+            }
+            aside.navbar-vertical.navbar-expand-md .navbar-brand {
+                inline-size: 100% !important;
+                padding-block: 1.25rem 1rem !important;
+                padding-inline: 1rem !important;
+                min-block-size: 124px;
+                border-block-end: 1px solid rgba(15, 23, 42, 0.06);
+            }
+            aside.navbar-vertical.navbar-expand-md .navbar-brand .logo-conditioned-wrapper.logo-type-navbar {
+                inline-size: 100%;
+                max-inline-size: 205px;
+                block-size: 100px;
+            }
+            aside.navbar-vertical.navbar-expand-md .navbar-brand .logo-conditioned-wrapper.logo-type-navbar .logo-conditioned-img {
+                inline-size: 100%;
+                block-size: 100%;
+                max-inline-size: 205px;
+                max-block-size: 100px;
+                object-fit: contain;
+                display: block;
+            }
+        }
+        @media (max-width: 767.98px) {
+            aside.navbar-vertical .navbar-brand {
+                flex: 1 1 auto;
+                min-block-size: 56px;
+            }
+            aside.navbar-vertical .navbar-brand .logo-conditioned-wrapper.logo-type-navbar {
+                inline-size: 100%;
+                max-inline-size: 180px;
+                block-size: 46px;
+            }
+            aside.navbar-vertical .navbar-brand .logo-conditioned-wrapper.logo-type-navbar .logo-conditioned-img {
+                inline-size: 100%;
+                block-size: 100%;
+                max-inline-size: 180px;
+                max-block-size: 46px;
+                object-fit: contain;
+                display: block;
+            }
         }
 
         /* Estándar del sistema para SweetAlert2: Botones de acción en verde (#2fb344) y cancelar en rojo (#d63939) */

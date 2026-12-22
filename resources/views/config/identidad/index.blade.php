@@ -43,13 +43,15 @@
     }
     .preview-real-frame.frame-navbar {
         width: 100%;
-        max-width: 220px;
-        min-height: 56px;
+        max-width: 230px;
+        min-height: 116px;
     }
     .preview-real-frame.frame-login {
         width: 100%;
-        max-width: 310px;
-        min-height: 85px;
+        max-width: 380px;
+        min-height: 196px;
+        flex-direction: column;
+        padding: 14px 16px;
     }
     .browser-mockup-tab {
         background: #f1f5f9;
@@ -228,11 +230,11 @@
                                     <i class="ti ti-shield-alert me-1"></i> Rango Mínimo: <strong>80 × 25 px</strong>
                                 </span>
                                 <span class="badge bg-blue-lt text-blue fw-bold" title="Tamaño óptimo para visualización nítida">
-                                    <i class="ti ti-sparkles me-1"></i> Tamaño Óptimo: <strong>185 × 42 px</strong>
+                                    <i class="ti ti-sparkles me-1"></i> Tamaño Óptimo: <strong>205 × 100 px</strong>
                                 </span>
                             </div>
                             <span class="badge bg-success-lt text-success font-monospace" style="font-size: 0.70rem;">
-                                <i class="ti ti-arrows-maximize me-1"></i> Auto-redimensionado activo
+                                <i class="ti ti-arrows-maximize me-1"></i> Auto-ajuste y centrado activo
                             </span>
                         </div>
 
@@ -243,33 +245,33 @@
                                         Vista Previa en Barra Lateral
                                     </div>
                                     <span class="badge bg-blue-lt text-blue font-monospace" style="font-size: 0.68rem;">
-                                        <i class="ti ti-dimensions me-1"></i> Visualización: 185 × 42 px
+                                        <i class="ti ti-dimensions me-1"></i> Visualización: 205 × 100 px
                                     </span>
                                 </div>
                                 <div class="preview-canvas mb-3">
                                     <div class="preview-real-frame frame-navbar shadow-sm">
-                                        <div id="preview-container-navbar" class="text-center d-flex align-items-center justify-content-center" style="max-width: 185px; max-height: 42px;">
+                                        <div id="preview-container-navbar" class="text-center d-flex align-items-center justify-content-center" style="width: 100%; max-width: 205px; height: 100px;">
                                             @if($logoNavbar && \Illuminate\Support\Facades\Storage::disk('public')->exists($logoNavbar))
                                                 <img src="{{ asset('storage/' . $logoNavbar) }}" 
                                                      id="img-preview-navbar" 
                                                      alt="Logo Navbar" 
                                                      class="img-fluid" 
-                                                     style="max-height: 42px; max-width: 185px; width: auto; height: auto; object-fit: contain; display: block;">
+                                                     style="max-height: 100px; max-width: 205px; width: 100%; height: 100%; object-fit: contain; display: block;">
                                             @else
                                                 <div id="default-preview-navbar" class="d-flex align-items-center justify-content-center">
-                                                    <div class="bg-primary-lt p-2 rounded-3 me-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                                                    <div class="bg-primary-lt p-2 rounded-3 me-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
                                                         <i class="ti ti-building-store text-primary fs-2"></i>
                                                     </div>
-                                                    <span class="h2 mb-0 fw-bold text-truncate" id="navbar-brand-preview-text" style="max-width: 135px;" title="{{ $appName }}">
+                                                    <span class="h2 mb-0 fw-bold text-truncate" id="navbar-brand-preview-text" style="max-width: 145px;" title="{{ $appName }}">
                                                         {{ $appName }}
                                                     </span>
                                                 </div>
-                                                <img src="" id="img-preview-navbar" alt="Logo Navbar" class="img-fluid d-none" style="max-height: 42px; max-width: 185px; width: auto; height: auto; object-fit: contain; display: block;">
+                                                <img src="" id="img-preview-navbar" alt="Logo Navbar" class="img-fluid d-none" style="max-height: 100px; max-width: 205px; width: 100%; height: 100%; object-fit: contain; display: block;">
                                             @endif
                                         </div>
                                     </div>
                                     <div id="res-indicator-navbar" class="text-secondary small mt-2 text-center font-monospace" style="font-size: 0.72rem;">
-                                        Proporción recomendada horizontal (~4:1) • Escalado automático proporcional
+                                        Proporción horizontal o cuadrada • Escalado automático proporcional y centrado
                                     </div>
                                 </div>
 
@@ -289,7 +291,7 @@
                                             <i class="ti ti-ban me-1"></i> Bloqueo si &lt; 80 × 25 px
                                         </span>
                                         <span class="badge bg-primary-lt text-primary font-monospace" style="font-size: 0.70rem;">
-                                            <i class="ti ti-check me-1"></i> Óptimo: 185 × 42 px
+                                            <i class="ti ti-check me-1"></i> Óptimo: 205 × 100 px
                                         </span>
                                     </div>
                                 </div>
@@ -341,11 +343,11 @@
                                     <i class="ti ti-shield-alert me-1"></i> Rango Mínimo: <strong>120 × 35 px</strong>
                                 </span>
                                 <span class="badge bg-indigo-lt text-indigo fw-bold" title="Tamaño óptimo para visualización nítida">
-                                    <i class="ti ti-sparkles me-1"></i> Tamaño Óptimo: <strong>280 × 65 px</strong>
+                                    <i class="ti ti-sparkles me-1"></i> Tamaño Óptimo: <strong>360 × 180 px</strong>
                                 </span>
                             </div>
                             <span class="badge bg-success-lt text-success font-monospace" style="font-size: 0.70rem;">
-                                <i class="ti ti-arrows-maximize me-1"></i> Auto-redimensionado activo
+                                <i class="ti ti-arrows-maximize me-1"></i> Auto-ajuste y centrado activo
                             </span>
                         </div>
 
@@ -356,34 +358,71 @@
                                         Vista Previa en Inicio de Sesión
                                     </div>
                                     <span class="badge bg-indigo-lt text-indigo font-monospace" style="font-size: 0.68rem;">
-                                        <i class="ti ti-dimensions me-1"></i> Visualización: 280 × 65 px
+                                        <i class="ti ti-dimensions me-1"></i> Visualización: 360 × 180 px
                                     </span>
                                 </div>
                                 <div class="preview-canvas mb-3">
                                     <div class="preview-real-frame frame-login shadow-sm">
-                                        <div id="preview-container-login" class="text-center d-flex align-items-center justify-content-center" style="max-width: 280px; max-height: 65px;">
-                                            @if($logoLogin && \Illuminate\Support\Facades\Storage::disk('public')->exists($logoLogin))
+                                        @php
+                                            $hasCustomLoginLogo = $logoLogin && \Illuminate\Support\Facades\Storage::disk('public')->exists($logoLogin);
+                                        @endphp
+                                        <div id="preview-container-login" class="text-center d-flex align-items-center justify-content-center" style="width: 100%; max-width: 360px; height: 180px;">
+                                            @if($hasCustomLoginLogo)
                                                 <img src="{{ asset('storage/' . $logoLogin) }}" 
                                                      id="img-preview-login" 
                                                      alt="Logo Login" 
                                                      class="img-fluid" 
-                                                     style="max-height: 65px; max-width: 280px; width: auto; height: auto; object-fit: contain; display: block;">
+                                                     style="max-height: 180px; max-width: 360px; width: 100%; height: 100%; object-fit: contain; display: block;">
                                             @else
                                                 <div id="default-preview-login" class="d-flex align-items-center justify-content-center">
                                                     <div class="bg-primary-lt p-2 rounded-3 me-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
                                                         <i class="ti ti-building-store text-primary fs-1"></i>
                                                     </div>
-                                                    <span class="h1 mb-0 fw-bold text-truncate" id="login-brand-preview-text" style="max-width: 210px;" title="{{ $appName }}">
+                                                    <span class="h1 mb-0 fw-bold text-truncate" id="login-brand-preview-text" style="max-width: 240px;" title="{{ $appName }}">
                                                         {{ $appName }}
                                                     </span>
                                                 </div>
-                                                <img src="" id="img-preview-login" alt="Logo Login" class="img-fluid d-none" style="max-height: 65px; max-width: 280px; width: auto; height: auto; object-fit: contain; display: block;">
+                                                <img src="" id="img-preview-login" alt="Logo Login" class="img-fluid d-none" style="max-height: 180px; max-width: 360px; width: 100%; height: 100%; object-fit: contain; display: block;">
                                             @endif
+                                        </div>
+                                        <div id="login-custom-app-name-preview"
+                                             class="mt-2 text-center {{ ($hasCustomLoginLogo && $showAppNameLogin) ? '' : 'd-none' }}"
+                                             style="max-width: 100%;">
+                                            <div id="login-custom-app-name-title"
+                                                 class="fw-bold mb-1"
+                                                 style="font-size: 1.25rem; color: #165a9c; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere;">
+                                                {{ $appName }}
+                                            </div>
+                                            <div class="text-secondary fw-semibold" style="font-size: 0.85rem;">
+                                                Ingresa a tu cuenta
+                                            </div>
                                         </div>
                                     </div>
                                     <div id="res-indicator-login" class="text-secondary small mt-2 text-center font-monospace" style="font-size: 0.72rem;">
-                                        Proporción recomendada horizontal o cuadrada • Escalado automático proporcional
+                                        Proporción horizontal o cuadrada • Auto-recorte de márgenes, escalado y centrado
                                     </div>
+                                </div>
+
+                                <div class="p-3 rounded-3 bg-body-tertiary border mb-3">
+                                    <label class="form-check form-switch mb-0 d-flex align-items-start gap-2" for="show_app_name_login" style="cursor: pointer;">
+                                        <input type="hidden" name="show_app_name_login" value="0">
+                                        <input class="form-check-input mt-1 flex-shrink-0"
+                                               type="checkbox"
+                                               role="switch"
+                                               id="show_app_name_login"
+                                               name="show_app_name_login"
+                                               value="1"
+                                               {{ old('show_app_name_login', $showAppNameLogin) ? 'checked' : '' }}
+                                               @cannot('editar-identidad') disabled @endcannot>
+                                        <span>
+                                            <span class="fw-bold text-dark d-block" style="font-size: 0.88rem;">
+                                                Mostrar nombre del sistema debajo del logotipo
+                                            </span>
+                                            <span class="text-secondary small d-block">
+                                                Opcionalmente muestra el nombre configurado en "Nombre del Sistema" debajo de la imagen en la pantalla de inicio de sesión.
+                                            </span>
+                                        </span>
+                                    </label>
                                 </div>
 
                                 @can('editar-identidad')
@@ -402,7 +441,7 @@
                                             <i class="ti ti-ban me-1"></i> Bloqueo si &lt; 120 × 35 px
                                         </span>
                                         <span class="badge bg-indigo-lt text-indigo font-monospace" style="font-size: 0.70rem;">
-                                            <i class="ti ti-check me-1"></i> Óptimo: 280 × 65 px
+                                            <i class="ti ti-check me-1"></i> Óptimo: 360 × 180 px
                                         </span>
                                     </div>
                                 </div>
@@ -549,6 +588,17 @@
         const tabMockTitle = document.getElementById('tab-mock-title');
         const navbarBrandPreview = document.getElementById('navbar-brand-preview-text');
         const loginBrandPreview = document.getElementById('login-brand-preview-text');
+        const loginCustomAppNamePreview = document.getElementById('login-custom-app-name-preview');
+        const loginCustomAppNameTitle = document.getElementById('login-custom-app-name-title');
+        const toggleShowAppNameLogin = document.getElementById('show_app_name_login');
+
+        window.syncLoginAppNamePreview = function () {
+            if (!loginCustomAppNamePreview) return;
+            const loginImg = document.getElementById('img-preview-login');
+            const hasLoginImg = loginImg && !loginImg.classList.contains('d-none') && Boolean(loginImg.getAttribute('src'));
+            const isChecked = toggleShowAppNameLogin ? toggleShowAppNameLogin.checked : false;
+            loginCustomAppNamePreview.classList.toggle('d-none', !(hasLoginImg && isChecked));
+        };
 
         // Actualizar vistas previas en tiempo real al escribir el nombre
         if (inputAppName) {
@@ -557,7 +607,12 @@
                 if (tabMockTitle) tabMockTitle.textContent = 'Inicio - ' + val;
                 if (navbarBrandPreview) navbarBrandPreview.textContent = val;
                 if (loginBrandPreview) loginBrandPreview.textContent = val;
+                if (loginCustomAppNameTitle) loginCustomAppNameTitle.textContent = val;
             });
+        }
+
+        if (toggleShowAppNameLogin) {
+            toggleShowAppNameLogin.addEventListener('change', window.syncLoginAppNamePreview);
         }
     });
 
@@ -597,6 +652,9 @@
                     if (defaultPreview) {
                         defaultPreview.classList.add('d-none');
                     }
+                    if (target === 'login' && typeof window.syncLoginAppNamePreview === 'function') {
+                        window.syncLoginAppNamePreview();
+                    }
                     return;
                 }
 
@@ -607,8 +665,8 @@
                     const origH = this.naturalHeight;
                     const minW = target === 'login' ? 120 : 80;
                     const minH = target === 'login' ? 35 : 25;
-                    const optW = target === 'login' ? 280 : 185;
-                    const optH = target === 'login' ? 65 : 42;
+                    const optW = target === 'login' ? 360 : 205;
+                    const optH = target === 'login' ? 180 : 100;
                     const targetName = target === 'login' ? 'Inicio de Sesión' : 'Barra Lateral';
 
                     // Si la imagen es inferior al rango mínimo, PROHIBIR la carga
@@ -616,6 +674,9 @@
                         input.value = '';
                         if (img) img.classList.add('d-none');
                         if (defaultPreview) defaultPreview.classList.remove('d-none');
+                        if (target === 'login' && typeof window.syncLoginAppNamePreview === 'function') {
+                            window.syncLoginAppNamePreview();
+                        }
                         if (resIndicator) {
                             resIndicator.innerHTML = `<span class="text-danger fw-bold"><i class="ti ti-alert-triangle me-1"></i> Imagen rechazada: Muy pequeña (${origW}×${origH} px)</span>`;
                         }
@@ -637,15 +698,13 @@
                         return;
                     }
 
-                    // Calcular dimensiones escaladas respetando la proporción
-                    const scale = Math.min(optW / origW, optH / origH, 1);
+                    // Calcular dimensiones escaladas respetando la proporción dentro del contenedor
+                    const scale = Math.min(optW / origW, optH / origH);
                     const fitW = Math.round(origW * scale);
                     const fitH = Math.round(origH * scale);
 
                     if (resIndicator) {
-                        const resizeNotice = (origW > optW * 2 || origH > optH * 2) 
-                            ? `<span class="badge bg-azure-lt text-azure me-1"><i class="ti ti-arrows-minimize"></i> Redimensionado óptimo al guardar</span>`
-                            : `<span class="badge bg-green-lt text-success me-1"><i class="ti ti-check"></i> Tamaño óptimo</span>`;
+                        const resizeNotice = `<span class="badge bg-azure-lt text-azure me-1"><i class="ti ti-arrows-maximize"></i> Auto-ajuste, recorte de márgenes y centrado al guardar</span>`;
 
                         resIndicator.innerHTML = `${resizeNotice} Original: <strong>${origW}×${origH} px</strong> ➔ Visualización: <strong class="text-primary font-monospace">${fitW}×${fitH} px</strong> (Proporción 100% conservada)`;
                     }
@@ -656,6 +715,9 @@
                     }
                     if (defaultPreview) {
                         defaultPreview.classList.add('d-none');
+                    }
+                    if (target === 'login' && typeof window.syncLoginAppNamePreview === 'function') {
+                        window.syncLoginAppNamePreview();
                     }
                 };
                 tempImg.src = e.target.result;

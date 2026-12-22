@@ -5,12 +5,25 @@
 @section('content')
 <div class="card card-md border-0 shadow-sm">
     <div class="card-body">
-        <div class="text-center mb-4">
-            <a href="." class="navbar-brand navbar-brand-autodark d-inline-block">
-                @include('components.logo', ['type' => 'login'])
+        @php
+            $appName = setting('app_name', config('app.name', 'Sistema Base'));
+            $customLoginLogo = setting('logo_login') ?: setting('logo_navbar');
+            $hasCustomLoginLogo = $customLoginLogo && \Illuminate\Support\Facades\Storage::disk('public')->exists($customLoginLogo);
+            $showAppNameLogin = filter_var(setting('show_app_name_login', true), FILTER_VALIDATE_BOOLEAN);
+        @endphp
+        <div class="text-center mb-3">
+            <a href="{{ url('/') }}" class="d-flex flex-column align-items-center justify-content-center text-decoration-none w-100">
+                @include('components.logo', ['type' => 'login', 'hideLoginTitle' => true])
             </a>
         </div>
-        <h2 class="h2 text-center mb-4">Ingresa a tu cuenta</h2>
+        <div class="text-center mb-4">
+            @if($hasCustomLoginLogo && $showAppNameLogin)
+                <h1 class="fw-bold mb-1" style="font-size: 1.38rem; color: #165a9c; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere;">
+                    {{ $appName }}
+                </h1>
+            @endif
+            <p class="text-secondary fw-semibold mb-0" style="font-size: 0.92rem;">Ingresa a tu cuenta</p>
+        </div>
         <form action="{{ route('login') }}" method="post" autocomplete="on" id="login-form" novalidate>
             @csrf
             <div class="mb-3">
