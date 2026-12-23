@@ -15,6 +15,35 @@ Route::middleware('guest')->group(function () {
 Route::get('/respaldos/drive/callback', [App\Http\Controllers\Backups\DriveAccountController::class, 'handleGoogleCallback'])
     ->name('respaldos.drive.callback');
 
+// Respaldo para servir imágenes públicas de identidad (logos/favicon) si no existe el enlace simbólico public/storage
+Route::get('/storage/{path}', function (string $path) {
+    $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
+    if ($cleanPath === '' || str_contains($cleanPath, '..') || !str_starts_with($cleanPath, 'identity/')) {
+        abort(404);
+    }
+
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    if (!$disk->exists($cleanPath)) {
+        abort(404);
+    }
+
+    $fullPath = $disk->path($cleanPath);
+    $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+    $mime = match ($ext) {
+        'ico' => 'image/x-icon',
+        'svg' => 'image/svg+xml',
+        'png' => 'image/png',
+        'jpg', 'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        default => $disk->mimeType($cleanPath) ?: 'application/octet-stream',
+    };
+
+    return response()->file($fullPath, [
+        'Content-Type' => $mime,
+        'Cache-Control' => 'public, max-age=604800',
+    ]);
+})->where('path', '.*')->name('storage.public.fallback');
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
