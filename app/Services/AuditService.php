@@ -14,6 +14,14 @@ class AuditService
     protected static array $hiddenFields = [
         'password',
         'remember_token',
+        'ssh_password',
+        'ssh_private_key',
+        'ssh_passphrase',
+        'db_password',
+        'client_id',
+        'client_secret',
+        'refresh_token',
+        'access_token',
     ];
 
     /**

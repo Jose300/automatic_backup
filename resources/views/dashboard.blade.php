@@ -104,8 +104,13 @@
                     <i class="ti ti-database-export me-1"></i> SISTEMA CENTRALIZADO DE RESPALDOS
                 </span>
                 <div class="d-flex flex-wrap gap-2">
+                    @can('ver-respaldos')
+                        <a href="{{ route('respaldos.index') }}" class="btn btn-success btn-sm fw-bold shadow-sm px-3">
+                            <i class="ti ti-database-export me-1"></i>Respaldos BD
+                        </a>
+                    @endcan
                     @can('ver-usuarios')
-                        <a href="{{ route('usuarios.index') }}" class="btn btn-success btn-sm fw-bold shadow-sm px-3">
+                        <a href="{{ route('usuarios.index') }}" class="btn btn-outline-primary btn-sm fw-semibold px-3">
                             <i class="ti ti-users me-1"></i>Gestionar Usuarios
                         </a>
                     @endcan

@@ -224,6 +224,24 @@
                                 <span class="nav-link-title">Mi Perfil</span>
                             </a>
                         </li>
+                        @can('ver-respaldos')
+                        <li class="nav-item {{ request()->is('respaldos*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('respaldos.index') }}">
+                                <span class="nav-link-icon">
+                                    <i class="ti ti-database-export" style="color: #2fb344 !important;"></i>
+                                </span>
+                                <span class="nav-link-title">Respaldos BD</span>
+                            </a>
+                        </li>
+                        <li class="nav-item {{ request()->is('google-drive*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('drive.index') }}">
+                                <span class="nav-link-icon">
+                                    <i class="ti ti-brand-google-drive" style="color: #0ca678 !important;"></i>
+                                </span>
+                                <span class="nav-link-title">Google Drive</span>
+                            </a>
+                        </li>
+                        @endcan
                         @canany(['ver-usuarios', 'ver-roles', 'ver-permisos', 'ver-identidad', 'ver-auditoria', 'ver-logs', 'ver-sistema', 'ver-conexiones'])
                         <li class="nav-item dropdown {{ request()->is('configuracion*') ? 'active' : '' }}">
                             <a class="nav-link dropdown-toggle" href="#navbar-config" data-bs-toggle="dropdown" data-bs-auto-close="false" role="button" aria-expanded="false">

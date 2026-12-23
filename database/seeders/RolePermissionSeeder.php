@@ -148,6 +148,33 @@ class RolePermissionSeeder extends Seeder
                 'module' => 'Conexiones',
                 'description' => 'Exportar reporte de conexiones y sesiones a Excel o CSV'
             ],
+
+            // Respaldos de Bases de Datos (5)
+            [
+                'name' => 'ver-respaldos',
+                'module' => 'Respaldos BD',
+                'description' => 'Consultar proyectos de respaldo, cuentas Google Drive, programación e historial'
+            ],
+            [
+                'name' => 'crear-respaldos',
+                'module' => 'Respaldos BD',
+                'description' => 'Registrar nuevos proyectos de respaldo SSH y cuentas de Google Drive'
+            ],
+            [
+                'name' => 'editar-respaldos',
+                'module' => 'Respaldos BD',
+                'description' => 'Modificar configuración SSH, BD, carpetas Drive y programación automática'
+            ],
+            [
+                'name' => 'eliminar-respaldos',
+                'module' => 'Respaldos BD',
+                'description' => 'Eliminar proyectos de respaldo, cuentas Google Drive y registros del historial'
+            ],
+            [
+                'name' => 'ejecutar-respaldos',
+                'module' => 'Respaldos BD',
+                'description' => 'Comprobar conexiones remotas SSH/BD y ejecutar respaldos manuales'
+            ],
         ];
 
         // Eliminar permisos antiguos que no pertenezcan a los módulos base

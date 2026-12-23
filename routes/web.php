@@ -11,6 +11,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'login']);
 });
 
+// Callback OAuth 2.0 de Google Drive (validado mediante state criptográfico de un solo uso)
+Route::get('/respaldos/drive/callback', [App\Http\Controllers\Backups\DriveAccountController::class, 'handleGoogleCallback'])
+    ->name('respaldos.drive.callback');
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
         return view('dashboard');
@@ -21,6 +25,126 @@ Route::middleware('auth')->group(function () {
     // Perfil de usuario
     Route::get('/perfil', [App\Http\Controllers\ProfileController::class, 'index'])->name('perfil.index');
     Route::put('/perfil', [App\Http\Controllers\ProfileController::class, 'update'])->name('perfil.update');
+
+    // Cuentas de Google Drive (Sección independiente para múltiples cuentas)
+    Route::get('/google-drive', [App\Http\Controllers\Backups\DriveAccountController::class, 'index'])
+        ->middleware('permission:ver-respaldos')
+        ->name('drive.index');
+
+    // Respaldos de Bases de Datos (SSH + Google Drive + Programación Automática)
+    Route::prefix('respaldos')->name('respaldos.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Backups\BackupProjectController::class, 'index'])
+            ->middleware('permission:ver-respaldos')
+            ->name('index');
+
+        // Proyectos de respaldo
+        Route::post('/proyectos', [App\Http\Controllers\Backups\BackupProjectController::class, 'store'])
+            ->middleware('permission:crear-respaldos')
+            ->name('proyectos.store');
+
+        Route::post('/proyectos/probar-conexion', [App\Http\Controllers\Backups\BackupProjectController::class, 'testDraftConnection'])
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('proyectos.test-draft');
+
+        Route::post('/proyectos/listar-bases-datos', [App\Http\Controllers\Backups\BackupProjectController::class, 'listDatabases'])
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('proyectos.list-databases');
+
+        Route::get('/proyectos/{project}/edit', [App\Http\Controllers\Backups\BackupProjectController::class, 'edit'])
+            ->whereNumber('project')
+            ->middleware('permission:editar-respaldos')
+            ->name('proyectos.edit');
+
+        Route::put('/proyectos/{project}', [App\Http\Controllers\Backups\BackupProjectController::class, 'update'])
+            ->whereNumber('project')
+            ->middleware('permission:editar-respaldos')
+            ->name('proyectos.update');
+
+        Route::delete('/proyectos/{project}', [App\Http\Controllers\Backups\BackupProjectController::class, 'destroy'])
+            ->whereNumber('project')
+            ->middleware('permission:eliminar-respaldos')
+            ->name('proyectos.destroy');
+
+        Route::post('/proyectos/{project}/probar-conexion', [App\Http\Controllers\Backups\BackupProjectController::class, 'testProjectConnection'])
+            ->whereNumber('project')
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('proyectos.test');
+
+        Route::post('/proyectos/{project}/ejecutar', [App\Http\Controllers\Backups\BackupProjectController::class, 'runManual'])
+            ->whereNumber('project')
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('proyectos.run');
+
+        Route::post('/proyectos/{project}/toggle-schedule', [App\Http\Controllers\Backups\BackupProjectController::class, 'toggleSchedule'])
+            ->whereNumber('project')
+            ->middleware('permission:editar-respaldos')
+            ->name('proyectos.toggle-schedule');
+
+        // Planificador automático
+        Route::post('/scheduler/ejecutar-ahora', [App\Http\Controllers\Backups\BackupProjectController::class, 'runSchedulerTick'])
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('scheduler.tick');
+
+        Route::get('/scheduler/descargar-bat', [App\Http\Controllers\Backups\BackupProjectController::class, 'downloadWindowsTaskScript'])
+            ->middleware('permission:ver-respaldos')
+            ->name('scheduler.download-bat');
+
+        // Cuentas de Google Drive (OAuth 2.0)
+        Route::post('/drive', [App\Http\Controllers\Backups\DriveAccountController::class, 'store'])
+            ->middleware('permission:crear-respaldos')
+            ->name('drive.store');
+
+        Route::get('/drive/{account}/edit', [App\Http\Controllers\Backups\DriveAccountController::class, 'edit'])
+            ->whereNumber('account')
+            ->middleware('permission:editar-respaldos')
+            ->name('drive.edit');
+
+        Route::put('/drive/{account}', [App\Http\Controllers\Backups\DriveAccountController::class, 'update'])
+            ->whereNumber('account')
+            ->middleware('permission:editar-respaldos')
+            ->name('drive.update');
+
+        Route::delete('/drive/{account}', [App\Http\Controllers\Backups\DriveAccountController::class, 'destroy'])
+            ->whereNumber('account')
+            ->middleware('permission:eliminar-respaldos')
+            ->name('drive.destroy');
+
+        Route::get('/drive/{account}/conectar', [App\Http\Controllers\Backups\DriveAccountController::class, 'redirectToGoogle'])
+            ->whereNumber('account')
+            ->middleware('permission:editar-respaldos')
+            ->name('drive.connect');
+
+        Route::post('/drive/{account}/probar', [App\Http\Controllers\Backups\DriveAccountController::class, 'testConnection'])
+            ->whereNumber('account')
+            ->middleware('permission:ejecutar-respaldos')
+            ->name('drive.test');
+
+        Route::get('/drive/{account}/carpetas', [App\Http\Controllers\Backups\DriveAccountController::class, 'listFolders'])
+            ->whereNumber('account')
+            ->middleware('permission:ver-respaldos')
+            ->name('drive.folders');
+
+        Route::post('/drive/{account}/carpetas', [App\Http\Controllers\Backups\DriveAccountController::class, 'createFolder'])
+            ->whereNumber('account')
+            ->middleware('permission:crear-respaldos')
+            ->name('drive.folders.create');
+
+        // Historial de ejecuciones
+        Route::get('/ejecuciones/{execution}', [App\Http\Controllers\Backups\BackupExecutionController::class, 'show'])
+            ->whereNumber('execution')
+            ->middleware('permission:ver-respaldos')
+            ->name('ejecuciones.show');
+
+        Route::get('/ejecuciones/{execution}/descargar', [App\Http\Controllers\Backups\BackupExecutionController::class, 'downloadLocal'])
+            ->whereNumber('execution')
+            ->middleware('permission:ver-respaldos')
+            ->name('ejecuciones.download');
+
+        Route::delete('/ejecuciones/{execution}', [App\Http\Controllers\Backups\BackupExecutionController::class, 'destroy'])
+            ->whereNumber('execution')
+            ->middleware('permission:eliminar-respaldos')
+            ->name('ejecuciones.destroy');
+    });
 
     // Configuración
     Route::prefix('configuracion')->group(function () {
