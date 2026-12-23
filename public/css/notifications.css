@@ -201,6 +201,30 @@
     border-color: rgba(0, 0, 0, 0.08) !important;
 }
 
+@media (max-width: 767.98px) {
+    aside.navbar-vertical .app-notifications-container .app-notifications-dropdown,
+    .app-notifications-container .app-notifications-dropdown {
+        position: fixed !important;
+        top: 62px !important;
+        left: 12px !important;
+        right: 12px !important;
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        min-width: 0 !important;
+        margin-top: 0 !important;
+        transform: none !important;
+        z-index: 1060 !important;
+    }
+
+    .app-notifications-container .app-notifications-dropdown::before {
+        display: none !important;
+    }
+
+    .app-notifications-container .app-notifications-list {
+        max-height: calc(100vh - 185px) !important;
+    }
+}
+
 .notif-dropdown-card {
     cursor: pointer;
     padding: 8px 11px;

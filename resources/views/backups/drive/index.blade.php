@@ -111,8 +111,8 @@
      data-can-execute="{{ auth()->user()->can('ejecutar-respaldos') ? '1' : '0' }}">
 
     <div class="page-header d-print-none mb-3">
-        <div class="row g-2 align-items-center">
-            <div class="col">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-lg">
                 <h2 class="page-title">
                     <i class="ti ti-brand-google-drive text-success me-2"></i>
                     Cuentas de Google Drive
@@ -121,13 +121,13 @@
                     Administra múltiples cuentas de Google Drive para seleccionarlas como destino al programar cada proyecto de respaldo
                 </div>
             </div>
-            <div class="col-auto ms-auto d-print-none d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-outline-info fw-semibold" data-bs-toggle="modal" data-bs-target="#modal-drive-guide">
+            <div class="col-12 col-lg-auto ms-lg-auto d-print-none d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-info fw-semibold flex-fill flex-sm-grow-0" data-bs-toggle="modal" data-bs-target="#modal-drive-guide">
                     <i class="ti ti-help-circle me-1"></i>
                     GUÍA OAUTH 2.0
                 </button>
                 @can('crear-respaldos')
-                <button type="button" class="btn btn-success fw-bold shadow-sm" id="btn-open-new-drive">
+                <button type="button" class="btn btn-success fw-bold shadow-sm flex-fill flex-sm-grow-0" id="btn-open-new-drive">
                     <i class="ti ti-plus me-1"></i>
                     AGREGAR CUENTA DRIVE
                 </button>

@@ -126,20 +126,34 @@
         @media (max-width: 767.98px) {
             aside.navbar-vertical .navbar-brand {
                 flex: 1 1 auto;
-                min-block-size: 56px;
+                min-width: 0;
+                min-block-size: 54px;
+                padding-inline: 0.35rem !important;
             }
             aside.navbar-vertical .navbar-brand .logo-conditioned-wrapper.logo-type-navbar {
                 inline-size: 100%;
-                max-inline-size: 180px;
-                block-size: 46px;
+                max-inline-size: 140px;
+                block-size: 42px;
             }
             aside.navbar-vertical .navbar-brand .logo-conditioned-wrapper.logo-type-navbar .logo-conditioned-img {
                 inline-size: 100%;
                 block-size: 100%;
-                max-inline-size: 180px;
-                max-block-size: 46px;
+                max-inline-size: 140px;
+                max-block-size: 42px;
                 object-fit: contain;
                 display: block;
+            }
+            aside.navbar-vertical .mobile-header-actions {
+                flex-shrink: 0;
+            }
+            aside.navbar-vertical .mobile-header-actions .dropdown-menu:not(.app-notifications-dropdown) {
+                position: absolute !important;
+                top: 100% !important;
+                right: 0 !important;
+                left: auto !important;
+                margin-top: 6px !important;
+                max-width: calc(100vw - 24px);
+                z-index: 1055;
             }
         }
 
@@ -195,17 +209,29 @@
     @stack('css')
 </head>
 <body>
+    @php
+        $unreadAlertsCount = 0;
+        try {
+            $unreadAlertsCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
+        } catch (\Throwable $e) {
+            $unreadAlertsCount = 0;
+        }
+    @endphp
     <div class="page">
         <!-- Sidebar -->
         <aside class="navbar navbar-vertical navbar-expand-md bg-white">
             <div class="container-fluid">
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-label="Abrir menú lateral">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-brand">
                     <a href="{{ url('/') }}">
                         @include('components.logo', ['type' => 'navbar'])
                     </a>
+                </div>
+                <div class="navbar-nav flex-row d-md-none align-items-center mobile-header-actions">
+                    @include('components.notifications-bell', ['unreadAlertsCount' => $unreadAlertsCount, 'compact' => true])
+                    @include('components.user-menu-dropdown', ['showText' => false])
                 </div>
                 
                 <div class="collapse navbar-collapse" id="sidebar-menu">
@@ -226,14 +252,6 @@
                                 <span class="nav-link-title">Mi Perfil</span>
                             </a>
                         </li>
-                        @php
-                            $unreadAlertsCount = 0;
-                            try {
-                                $unreadAlertsCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
-                            } catch (\Throwable $e) {
-                                $unreadAlertsCount = 0;
-                            }
-                        @endphp
                         <li class="nav-item {{ request()->is('notificaciones*') ? 'active' : '' }}">
                             <a class="nav-link d-flex align-items-center justify-content-between" href="{{ route('notificaciones.index') }}">
                                 <div class="d-flex align-items-center">
@@ -359,52 +377,13 @@
         </aside>
         
         <div class="page-wrapper">
-            <!-- Header -->
-            <header class="navbar navbar-expand-md navbar-light d-none d-lg-flex d-print-none">
+            <!-- Header (Tablet y Escritorio >= 768px) -->
+            <header class="navbar navbar-expand-md navbar-light d-none d-md-flex d-print-none">
                 <div class="container-xl">
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar-menu" aria-controls="navbar-menu" aria-expanded="false" aria-label="Toggle navigation">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
-                    <div class="collapse navbar-collapse" id="navbar-menu">
-                    </div>
                     <div class="navbar-nav flex-row ms-auto align-items-center">
                         @include('components.notifications-bell', ['unreadAlertsCount' => $unreadAlertsCount])
-                        <div class="nav-item dropdown">
-                            <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown" aria-label="Open user menu" aria-expanded="false">
-                                <div class="d-none d-xl-block pe-2 text-end">
-                                    <div class="fw-bold text-uppercase">{{ auth()->user()->short_name }}</div>
-                                    <div class="mt-1 small text-uppercase text-info fw-bold" style="font-size: 0.65rem;">
-                                        {{ auth()->user()->getRoleNames()->first() ?? 'Usuario' }}
-                                    </div>
-                                </div>
-                                <span class="avatar avatar-sm rounded-circle fw-bold text-info border border-info border-2 bg-white" 
-                                      style="font-size: 0.7rem;">
-                                    {{ auth()->user()->initials }}
-                                </span>
-                            </a>
-                            <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow shadow-sm border-0 p-3" style="min-width: 200px;">
-                                <div class="text-center mb-3">
-                                    <div class="fw-bold fs-3">{{ auth()->user()->name }}</div>
-                                    <div class="text-secondary small">{{ auth()->user()->email }}</div>
-                                    <div class="mt-2 text-uppercase text-secondary fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                                        ROLE: {{ auth()->user()->getRoleNames()->first() ?? 'ADMINISTRADOR' }}
-                                    </div>
-                                </div>
-                                <div class="dropdown-divider"></div>
-                                <a href="{{ route('perfil.index') }}" class="dropdown-item py-2">
-                                    <i class="ti ti-user text-primary me-2 fs-2"></i>
-                                    <span class="fs-3">Mi Perfil</span>
-                                </a>
-                                <div class="dropdown-divider"></div>
-                                <form action="{{ route('logout') }}" method="post" id="logout-form">
-                                    @csrf
-                                    <button type="submit" class="dropdown-item py-2">
-                                        <i class="ti ti-power text-danger me-2 fs-2"></i>
-                                        <span class="fs-3">Cerrar Sesión</span>
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
+                        @include('components.user-menu-dropdown', ['showText' => true])
+                    </div>
                 </div>
             </header>
 

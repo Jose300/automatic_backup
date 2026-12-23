@@ -137,15 +137,21 @@
                     }
 
                     listEl.innerHTML = folders.map((f) => `
-                        <div class="list-group-item d-flex align-items-center justify-content-between gap-2">
-                            <button type="button" class="btn btn-link text-start text-decoration-none p-0 flex-fill btn-enter-drive-folder" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-                                <i class="ti ti-folder text-warning me-2 fs-3 align-middle"></i>
-                                <span class="fw-medium text-dark">${escapeHtml(f.name)}</span>
-                                <span class="text-secondary small font-monospace ms-2">${escapeHtml(f.id)}</span>
+                        <div class="list-group-item d-flex align-items-center justify-content-between gap-2 px-3 py-2">
+                            <button type="button"
+                                    class="d-flex align-items-center gap-2 flex-grow-1 min-w-0 text-start text-decoration-none border-0 bg-transparent p-0 btn-enter-drive-folder"
+                                    data-id="${escapeHtml(f.id)}"
+                                    data-name="${escapeHtml(f.name)}"
+                                    title="Abrir carpeta ${escapeHtml(f.name)}">
+                                <i class="ti ti-folder text-warning fs-2 flex-shrink-0"></i>
+                                <span class="min-w-0 flex-grow-1">
+                                    <span class="fw-semibold text-dark text-truncate d-block">${escapeHtml(f.name)}</span>
+                                    <span class="text-secondary font-monospace text-truncate d-block" style="font-size: 0.72rem;" title="${escapeHtml(f.id)}">${escapeHtml(f.id)}</span>
+                                </span>
                             </button>
                             ${folderPickerMode === 'project'
-                                ? `<button type="button" class="btn btn-sm btn-success fw-bold btn-select-drive-folder" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-check me-1"></i> Seleccionar</button>`
-                                : `<button type="button" class="btn btn-sm btn-outline-primary btn-copy-folder-id" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-copy me-1"></i> Copiar ID</button>`
+                                ? `<button type="button" class="btn btn-sm btn-success fw-bold flex-shrink-0 text-nowrap btn-select-drive-folder" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-check me-1"></i> Seleccionar</button>`
+                                : `<button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0 text-nowrap btn-copy-folder-id" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-copy me-1"></i> Copiar ID</button>`
                             }
                         </div>
                     `).join('');

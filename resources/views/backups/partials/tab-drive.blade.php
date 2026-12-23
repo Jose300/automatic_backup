@@ -194,7 +194,7 @@
                     <p class="text-secondary mb-3">
                         Registre las credenciales OAuth 2.0 de cualquier cuenta de Google Drive para subir sus respaldos automáticamente a la carpeta que elija.
                     </p>
-                    <div class="d-flex justify-content-center gap-2">
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
                         <button type="button" class="btn btn-outline-info fw-semibold" data-bs-toggle="modal" data-bs-target="#modal-drive-guide">
                             <i class="ti ti-help-circle me-1"></i> Ver Guía OAuth 2.0
                         </button>

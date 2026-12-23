@@ -145,8 +145,8 @@
      data-drive-create-folder-template="{{ url('/respaldos/drive/__ID__/carpetas') }}"
      data-scheduler-tick-url="{{ route('respaldos.scheduler.tick') }}">
 <div class="page-header d-print-none mb-3">
-    <div class="row g-2 align-items-center">
-        <div class="col">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 col-md">
             <h2 class="page-title">
                 <i class="ti ti-database-export text-primary me-2"></i>
                 Administración de Respaldos de Bases de Datos
@@ -155,9 +155,9 @@
                 Gestión centralizada de respaldos remotos vía SSH, almacenamiento en Google Drive y tareas programadas automáticas
             </div>
         </div>
-        <div class="col-auto ms-auto d-print-none d-flex flex-wrap gap-2">
+        <div class="col-12 col-md-auto ms-md-auto d-print-none d-flex flex-wrap gap-2">
             @can('crear-respaldos')
-            <button type="button" class="btn btn-success fw-bold shadow-sm" id="btn-open-new-project">
+            <button type="button" class="btn btn-success fw-bold shadow-sm w-100 w-sm-auto" id="btn-open-new-project">
                 <i class="ti ti-plus me-1"></i>
                 NUEVO PROYECTO
             </button>

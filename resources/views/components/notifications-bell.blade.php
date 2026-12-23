@@ -1,9 +1,10 @@
 @php
     $unreadAlertsCount = $unreadAlertsCount ?? (auth()->check() ? auth()->user()->unreadNotifications()->count() : 0);
+    $compact = $compact ?? false;
 @endphp
 
 <!-- Componente de Campana de Notificaciones (Header In-App) -->
-<div class="nav-item dropdown me-3 app-notifications-container position-relative"
+<div class="nav-item dropdown {{ $compact ? 'me-1' : 'me-3' }} app-notifications-container position-relative"
      data-recent-url="{{ route('notificaciones.recent') }}"
      data-index-url="{{ route('notificaciones.index') }}"
      data-mark-all-url="{{ route('notificaciones.mark-all-read') }}"
