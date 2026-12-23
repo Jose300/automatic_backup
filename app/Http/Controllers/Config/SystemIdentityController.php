@@ -125,13 +125,53 @@ class SystemIdentityController extends Controller
                 'message' => 'Identidad del sistema actualizada exitosamente.',
                 'app_name' => setting('app_name'),
                 'show_app_name_login' => filter_var(setting('show_app_name_login', true), FILTER_VALIDATE_BOOLEAN),
-                'logo_navbar_url' => setting('logo_navbar') ? asset('storage/' . setting('logo_navbar')) : null,
-                'logo_login_url' => setting('logo_login') ? asset('storage/' . setting('logo_login')) : null,
-                'favicon_url' => setting('favicon') ? asset('storage/' . setting('favicon')) : null,
+                'logo_navbar_url' => identity_asset_url('navbar'),
+                'logo_login_url' => identity_asset_url('login'),
+                'favicon_url' => identity_asset_url('favicon'),
             ]);
         }
 
         return redirect()->route('identidad.index')->with('success', 'Identidad del sistema actualizada exitosamente con logotipos optimizados.');
+    }
+
+    /**
+     * Serve uploaded identity assets directly from the public storage disk without relying on symlinks.
+     */
+    public function serveAsset(string $type)
+    {
+        $validKeys = [
+            'navbar' => 'logo_navbar',
+            'login' => 'logo_login',
+            'favicon' => 'favicon',
+        ];
+
+        if (!isset($validKeys[$type])) {
+            abort(404);
+        }
+
+        $path = Setting::get($validKeys[$type]);
+        $disk = Storage::disk('public');
+
+        if (!$path || !$disk->exists($path)) {
+            abort(404);
+        }
+
+        $content = $disk->get($path);
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'ico' => 'image/x-icon',
+            'svg' => 'image/svg+xml',
+            'png' => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            default => 'application/octet-stream',
+        };
+
+        return response($content, 200, [
+            'Content-Type' => $mime,
+            'Content-Length' => (string) strlen($content),
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+        ]);
     }
 
     /**

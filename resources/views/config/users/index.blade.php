@@ -60,7 +60,7 @@
                             <td><span class="text-secondary">{{ $user->id }}</span></td>
                             <td>
                                 <div class="d-flex py-1 align-items-center">
-                                    <span class="avatar me-2" style="background-image: url('https://ui-avatars.com/api/?name={{ $user->name }}')"></span>
+                                    <span class="avatar avatar-sm rounded-circle bg-blue-lt text-primary fw-bold me-2">{{ $user->initials }}</span>
                                     <div class="flex-fill">
                                         <div class="font-weight-medium">{{ $user->name }}</div>
                                     </div>

@@ -7,9 +7,10 @@
     <title>@yield('title', 'Dashboard') - {{ setting('app_name', config('app.name', 'Sistema Base')) }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
-        $faviconAsset = setting('favicon');
+        $faviconUrl = identity_asset_url('favicon') ?? asset('favicon.ico');
     @endphp
-    <link rel="shortcut icon" href="{{ $faviconAsset ? asset('storage/' . $faviconAsset) : asset('favicon.ico') }}" type="image/x-icon"/>
+    <link rel="shortcut icon" href="{{ $faviconUrl }}" type="image/x-icon"/>
+    <link rel="icon" href="{{ $faviconUrl }}"/>
     
     <!-- CSS files -->
     <link href="https://cdn.jsdelivr.net/npm/@tabler/core@latest/dist/css/tabler.min.css" rel="stylesheet"/>

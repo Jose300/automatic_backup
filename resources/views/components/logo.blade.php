@@ -1,8 +1,8 @@
 @php
     $type = $type ?? 'navbar';
-    $customLogo = $type === 'login' 
-        ? (setting('logo_login') ?: setting('logo_navbar')) 
-        : setting('logo_navbar');
+    $customLogoUrl = $type === 'login'
+        ? (identity_asset_url('login') ?: identity_asset_url('navbar'))
+        : identity_asset_url('navbar');
     $appName = setting('app_name', config('app.name', 'Sistema Base'));
 
     // Dimensiones condicionadas estrictas para garantizar proporciones perfectas
@@ -17,12 +17,12 @@
     $textLimit = $isLogin ? '320px' : '150px';
 @endphp
 
-@if($customLogo && \Illuminate\Support\Facades\Storage::disk('public')->exists($customLogo))
+@if($customLogoUrl)
     @if($isLogin)
         <div class="d-flex flex-column align-items-center justify-content-center w-100">
             <div class="logo-conditioned-wrapper logo-type-login d-flex align-items-center justify-content-center"
                  style="inline-size: 100%; max-inline-size: {{ $maxWidth }}; block-size: {{ $maxHeight }};">
-                <img src="{{ asset('storage/' . $customLogo) }}"
+                <img src="{{ $customLogoUrl }}"
                      alt="{{ $appName }}"
                      class="img-fluid logo-conditioned-img"
                      style="inline-size: 100%; block-size: 100%; max-inline-size: {{ $maxWidth }}; max-block-size: {{ $maxHeight }}; object-fit: contain; display: block;"
@@ -38,7 +38,7 @@
     @else
         <div class="logo-conditioned-wrapper logo-type-{{ $type }} d-flex align-items-center justify-content-center"
              style="max-inline-size: {{ $maxWidth }}; max-block-size: {{ $maxHeight }};">
-            <img src="{{ asset('storage/' . $customLogo) }}"
+            <img src="{{ $customLogoUrl }}"
                  alt="{{ $appName }}"
                  class="img-fluid logo-conditioned-img"
                  style="max-block-size: {{ $maxHeight }}; max-inline-size: {{ $maxWidth }}; object-fit: contain; display: block;"

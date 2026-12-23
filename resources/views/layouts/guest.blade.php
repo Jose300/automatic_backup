@@ -6,10 +6,11 @@
     <meta http-equiv="X-UA-Compatible" content="ie=edge"/>
     @php
         $appName = setting('app_name', config('app.name', 'Sistema Base'));
-        $faviconAsset = setting('favicon');
+        $faviconUrl = identity_asset_url('favicon') ?? asset('favicon.ico');
     @endphp
     <title>@yield('title', 'Iniciar Sesión') - {{ $appName }}</title>
-    <link rel="shortcut icon" href="{{ $faviconAsset ? asset('storage/' . $faviconAsset) : asset('favicon.ico') }}" type="image/x-icon"/>
+    <link rel="shortcut icon" href="{{ $faviconUrl }}" type="image/x-icon"/>
+    <link rel="icon" href="{{ $faviconUrl }}"/>
     
     <!-- CSS files -->
     <link href="https://cdn.jsdelivr.net/npm/@tabler/core@latest/dist/css/tabler.min.css" rel="stylesheet"/>

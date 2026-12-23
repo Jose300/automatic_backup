@@ -180,9 +180,10 @@
                                         <span class="rounded-circle" style="width: 9px; height: 9px; background: #10b981;"></span>
                                     </div>
                                     <div class="browser-mockup-tab shadow-sm text-truncate">
-                                        @if($favicon && \Illuminate\Support\Facades\Storage::disk('public')->exists($favicon))
+                                        @php $faviconUrl = identity_asset_url('favicon'); @endphp
+                                        @if($faviconUrl)
                                             <img id="tab-mock-favicon" 
-                                                 src="{{ asset('storage/' . $favicon) }}" 
+                                                 src="{{ $faviconUrl }}" 
                                                  alt="Favicon" 
                                                  class="me-2" 
                                                  style="width: 16px; height: 16px; object-fit: contain;">
@@ -251,8 +252,9 @@
                                 <div class="preview-canvas mb-3">
                                     <div class="preview-real-frame frame-navbar shadow-sm">
                                         <div id="preview-container-navbar" class="text-center d-flex align-items-center justify-content-center" style="width: 100%; max-width: 205px; height: 100px;">
-                                            @if($logoNavbar && \Illuminate\Support\Facades\Storage::disk('public')->exists($logoNavbar))
-                                                <img src="{{ asset('storage/' . $logoNavbar) }}" 
+                                            @php $logoNavbarUrl = identity_asset_url('navbar'); @endphp
+                                            @if($logoNavbarUrl)
+                                                <img src="{{ $logoNavbarUrl }}" 
                                                      id="img-preview-navbar" 
                                                      alt="Logo Navbar" 
                                                      class="img-fluid" 
@@ -364,11 +366,12 @@
                                 <div class="preview-canvas mb-3">
                                     <div class="preview-real-frame frame-login shadow-sm">
                                         @php
-                                            $hasCustomLoginLogo = $logoLogin && \Illuminate\Support\Facades\Storage::disk('public')->exists($logoLogin);
+                                            $logoLoginUrl = identity_asset_url('login');
+                                            $hasCustomLoginLogo = (bool) $logoLoginUrl;
                                         @endphp
                                         <div id="preview-container-login" class="text-center d-flex align-items-center justify-content-center" style="width: 100%; max-width: 360px; height: 180px;">
                                             @if($hasCustomLoginLogo)
-                                                <img src="{{ asset('storage/' . $logoLogin) }}" 
+                                                <img src="{{ $logoLoginUrl }}" 
                                                      id="img-preview-login" 
                                                      alt="Logo Login" 
                                                      class="img-fluid" 
@@ -506,8 +509,8 @@
                                 Icono Actual (16x16 / 32x32 / 64x64)
                             </div>
                             <div class="d-inline-flex p-3 rounded-3 bg-body-tertiary border align-items-center justify-content-center shadow-sm" style="min-width: 100px; min-height: 100px;">
-                                @if($favicon && \Illuminate\Support\Facades\Storage::disk('public')->exists($favicon))
-                                    <img src="{{ asset('storage/' . $favicon) }}" 
+                                @if($faviconUrl)
+                                    <img src="{{ $faviconUrl }}" 
                                          id="img-preview-favicon" 
                                          alt="Favicon" 
                                          style="width: 48px; height: 48px; object-fit: contain;">

@@ -15,6 +15,11 @@ Route::middleware('guest')->group(function () {
 Route::get('/respaldos/drive/callback', [App\Http\Controllers\Backups\DriveAccountController::class, 'handleGoogleCallback'])
     ->name('respaldos.drive.callback');
 
+// Entrega directa de recursos de identidad (logos/favicon) sin extensión en la URL para evitar bloqueos de symlinks o reglas estáticas de Nginx
+Route::get('/identidad-recurso/{type}', [App\Http\Controllers\Config\SystemIdentityController::class, 'serveAsset'])
+    ->whereIn('type', ['navbar', 'login', 'favicon'])
+    ->name('identidad.asset');
+
 // Respaldo para servir imágenes públicas de identidad (logos/favicon) si no existe el enlace simbólico public/storage
 Route::get('/storage/{path}', function (string $path) {
     $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
