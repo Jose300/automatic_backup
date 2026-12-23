@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'google_drive' => [
+        'redirect_uri' => env('GOOGLE_DRIVE_REDIRECT_URI'),
+    ],
+
 ];

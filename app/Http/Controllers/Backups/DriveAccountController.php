@@ -221,10 +221,15 @@ class DriveAccountController extends Controller
     }
 
     /**
-     * Resolve a Google OAuth 2.0 compliant redirect URI (maps local .test/.local domains to localhost automatically).
+     * Resolve a Google OAuth 2.0 compliant redirect URI (honors proxy HTTPS, APP_URL HTTPS, optional env override, and local .test/.local domains).
      */
     public function resolveOAuthRedirectUri(): string
     {
+        $configured = trim((string) config('services.google_drive.redirect_uri', ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
         $host = request()->getHost();
         if (
             !request()->isSecure()
@@ -235,7 +240,19 @@ class DriveAccountController extends Controller
             return "http://localhost/{$projectFolder}/public/respaldos/drive/callback";
         }
 
-        return route('respaldos.drive.callback');
+        $uri = route('respaldos.drive.callback');
+
+        $appUrl = (string) config('app.url', '');
+        $forwardedProto = strtolower((string) request()->header('X-Forwarded-Proto', ''));
+        if (
+            str_starts_with($uri, 'http://')
+            && !in_array($host, ['localhost', '127.0.0.1'], true)
+            && ($forwardedProto === 'https' || str_starts_with($appUrl, 'https://'))
+        ) {
+            $uri = 'https://' . substr($uri, 7);
+        }
+
+        return $uri;
     }
 
     /**
