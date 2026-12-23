@@ -878,6 +878,30 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     });
 
+    // Toggle visibility of SSH/DB connection credentials in project table rows
+    document.addEventListener('click', function (e) {
+        const toggleBtn = e.target.closest('.btn-toggle-ssh-details');
+        if (!toggleBtn) return;
+
+        const cell = toggleBtn.closest('.ssh-connection-cell');
+        if (!cell) return;
+
+        const maskedEl = cell.querySelector('.ssh-details-masked');
+        const revealedEl = cell.querySelector('.ssh-details-revealed');
+        const icon = toggleBtn.querySelector('i');
+        if (!maskedEl || !revealedEl) return;
+
+        const willReveal = revealedEl.classList.contains('d-none');
+        revealedEl.classList.toggle('d-none', !willReveal);
+        maskedEl.classList.toggle('d-none', willReveal);
+
+        toggleBtn.setAttribute('aria-expanded', willReveal ? 'true' : 'false');
+        toggleBtn.setAttribute('title', willReveal ? 'Ocultar datos de acceso' : 'Mostrar datos de acceso');
+        if (icon) {
+            icon.className = willReveal ? 'ti ti-eye-off' : 'ti ti-eye';
+        }
+    });
+
     // Run Scheduler Tick Now
     document.getElementById('btn-run-scheduler-tick')?.addEventListener('click', function () {
         const btn = this;

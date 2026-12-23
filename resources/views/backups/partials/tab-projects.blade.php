@@ -54,7 +54,7 @@
                             <span class="badge bg-secondary-lt text-secondary">Inactivo</span>
                         @endif
                     </div>
-                    <div class="font-monospace text-primary small text-truncate" style="max-width: 210px;" title="BD: {{ $project->db_name }} ({{ $project->db_host }}:{{ $project->db_port }})">
+                    <div class="font-monospace text-primary small text-truncate" style="max-width: 210px;" title="Base de datos: {{ $project->db_name }}">
                         <i class="ti ti-database me-1"></i>{{ $project->db_name === '*' ? 'Todas (*)' : $project->db_name }}
                     </div>
                     @if($project->description)
@@ -63,16 +63,30 @@
                         </div>
                     @endif
                 </td>
-                <td>
-                    <div class="font-monospace small fw-semibold text-truncate" style="max-width: 165px;" title="{{ $project->ssh_host }}:{{ $project->ssh_port }}">
-                        {{ $project->ssh_host }}:{{ $project->ssh_port }}
+                <td class="ssh-connection-cell">
+                    <div class="d-flex align-items-center gap-1">
+                        <span class="font-monospace small fw-semibold text-truncate" style="max-width: 155px;" title="{{ $project->ssh_host }}:{{ $project->ssh_port }}">
+                            {{ $project->ssh_host }}:{{ $project->ssh_port }}
+                        </span>
+                        <button type="button"
+                                class="btn btn-sm btn-ghost-secondary p-1 lh-1 btn-toggle-ssh-details"
+                                aria-expanded="false"
+                                aria-label="Mostrar datos de acceso de {{ $project->name }}"
+                                title="Mostrar datos de acceso">
+                            <i class="ti ti-eye"></i>
+                        </button>
                     </div>
-                    <div class="text-secondary" style="font-size: 0.75rem;">
-                        <i class="ti ti-user me-1"></i>{{ $project->ssh_username }}
-                        <span class="badge bg-secondary-lt text-secondary ms-1">{{ $project->ssh_auth_type === 'private_key' ? 'Llave' : 'Clave' }}</span>
+                    <div class="ssh-details-masked text-secondary" style="font-size: 0.74rem;">
+                        <i class="ti ti-lock me-1"></i>•••••••• • ••••••••
                     </div>
-                    <div class="text-secondary font-monospace text-truncate" style="font-size: 0.72rem; max-width: 165px;" title="BD: {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})">
-                        {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})
+                    <div class="ssh-details-revealed d-none">
+                        <div class="text-secondary" style="font-size: 0.75rem;">
+                            <i class="ti ti-user me-1"></i>{{ $project->ssh_username }}
+                            <span class="badge bg-secondary-lt text-secondary ms-1">{{ $project->ssh_auth_type === 'private_key' ? 'Llave' : 'Clave' }}</span>
+                        </div>
+                        <div class="text-secondary font-monospace text-truncate" style="font-size: 0.72rem; max-width: 175px;" title="BD: {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})">
+                            {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})
+                        </div>
                     </div>
                 </td>
                 <td>
