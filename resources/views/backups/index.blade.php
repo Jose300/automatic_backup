@@ -37,22 +37,29 @@
         border-block-end: 3px solid #206bc4;
     }
     .backup-fieldset {
-        border: 1px solid rgba(15, 23, 42, 0.1);
+        border: 1px solid #cbd5e1;
         border-radius: 10px;
-        padding: 0.8rem 1rem;
-        margin-block-end: 0.85rem;
-        background: #fafbfd;
+        padding: 0.9rem 1.05rem;
+        margin-block-end: 1rem;
+        background: #eef2f7;
+    }
+    .backup-fieldset .form-control,
+    .backup-fieldset .form-select {
+        background-color: #ffffff;
     }
     .backup-fieldset legend {
         float: none;
         width: auto;
-        padding-inline: 0.5rem;
-        margin-block-end: 0.4rem;
+        padding: 0.18rem 0.65rem;
+        margin-block-end: 0.5rem;
         font-size: 0.78rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #206bc4;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
     }
     .backup-project-modal {
         max-width: 840px;
@@ -112,10 +119,31 @@
     .backup-kpi-card {
         border-radius: 12px;
     }
+    #backups-module-root table thead th {
+        color: #206bc4 !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.03em;
+    }
+    .projects-compact-table th,
+    .projects-compact-table td {
+        padding: 0.6rem 0.5rem !important;
+        vertical-align: middle;
+    }
+    .projects-compact-table .btn-list {
+        gap: 0.25rem;
+    }
 </style>
 @endpush
 
 @section('content')
+<div id="backups-module-root"
+     data-statuses-url="{{ route('respaldos.proyectos.statuses') }}"
+     data-store-project-url="{{ route('respaldos.proyectos.store') }}"
+     data-test-draft-url="{{ route('respaldos.proyectos.test-draft') }}"
+     data-list-databases-url="{{ route('respaldos.proyectos.list-databases') }}"
+     data-drive-folders-template="{{ url('/respaldos/drive/__ID__/carpetas') }}"
+     data-drive-create-folder-template="{{ url('/respaldos/drive/__ID__/carpetas') }}"
+     data-scheduler-tick-url="{{ route('respaldos.scheduler.tick') }}">
 <div class="page-header d-print-none mb-3">
     <div class="row g-2 align-items-center">
         <div class="col">
@@ -138,74 +166,6 @@
     </div>
 </div>
 
-{{-- Tarjetas KPI --}}
-<div class="row row-cards mb-4">
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm backup-kpi-card">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <span class="avatar rounded-3 bg-blue-lt text-blue me-3">
-                        <i class="ti ti-server-2 fs-2"></i>
-                    </span>
-                    <div>
-                        <div class="text-secondary small text-uppercase fw-bold">Proyectos</div>
-                        <div class="h2 mb-0 fw-bold">{{ $stats['total_projects'] }}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm backup-kpi-card">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <span class="avatar rounded-3 bg-azure-lt text-azure me-3">
-                        <i class="ti ti-clock-check fs-2"></i>
-                    </span>
-                    <div>
-                        <div class="text-secondary small text-uppercase fw-bold">Tareas Programadas</div>
-                        <div class="h2 mb-0 fw-bold">{{ $stats['active_schedules'] }}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <a href="{{ route('drive.index') }}" class="card border-0 shadow-sm backup-kpi-card text-decoration-none text-reset">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <span class="avatar rounded-3 bg-green-lt text-green me-3">
-                        <i class="ti ti-brand-google-drive fs-2"></i>
-                    </span>
-                    <div>
-                        <div class="text-secondary small text-uppercase fw-bold">Cuentas Drive Activas</div>
-                        <div class="h2 mb-0 fw-bold">{{ $stats['drive_connected'] }}</div>
-                    </div>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col-sm-6 col-lg-3">
-        <div class="card border-0 shadow-sm backup-kpi-card">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <span class="avatar rounded-3 {{ $stats['backups_failed_24h'] > 0 ? 'bg-red-lt text-red' : 'bg-teal-lt text-teal' }} me-3">
-                        <i class="ti {{ $stats['backups_failed_24h'] > 0 ? 'ti-alert-triangle' : 'ti-shield-check' }} fs-2"></i>
-                    </span>
-                    <div>
-                        <div class="text-secondary small text-uppercase fw-bold">Últimas 24h</div>
-                        <div class="h3 mb-0 fw-bold">
-                            <span class="text-success">{{ $stats['backups_success_24h'] }} OK</span>
-                            <span class="text-secondary mx-1">/</span>
-                            <span class="{{ $stats['backups_failed_24h'] > 0 ? 'text-danger' : 'text-secondary' }}">{{ $stats['backups_failed_24h'] }} Err</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 {{-- Contenedor Principal con Pestañas --}}
 <div class="card border-0 shadow-sm">
     <div class="card-header p-0 border-bottom-0 bg-white rounded-top">
@@ -218,7 +178,7 @@
                     aria-selected="{{ $activeTab === 'proyectos' ? 'true' : 'false' }}">
                 <i class="ti ti-database me-1"></i>
                 Proyectos y Respaldos
-                <span class="badge bg-blue-lt text-blue ms-1">{{ $projects->count() }}</span>
+                <span class="badge bg-blue-lt text-blue ms-1" id="tab-count-proyectos">{{ $projects->count() }}</span>
             </button>
 
             <button type="button"
@@ -229,7 +189,7 @@
                     aria-selected="{{ $activeTab === 'historial' ? 'true' : 'false' }}">
                 <i class="ti ti-history me-1"></i>
                 Historial de Ejecuciones
-                <span class="badge bg-secondary-lt text-secondary ms-1">{{ $executions->total() }}</span>
+                <span class="badge bg-secondary-lt text-secondary ms-1" id="tab-count-historial">{{ $executions->total() }}</span>
             </button>
 
             <button type="button"
@@ -240,7 +200,7 @@
                     aria-selected="{{ $activeTab === 'programacion' ? 'true' : 'false' }}">
                 <i class="ti ti-calendar-clock me-1"></i>
                 Programación Automática
-                <span class="badge {{ $schedulerOnline ? 'bg-green-lt text-green' : 'bg-yellow-lt text-yellow' }} ms-1">
+                <span class="badge {{ $schedulerOnline ? 'bg-green-lt text-green' : 'bg-yellow-lt text-yellow' }} ms-1" id="tab-count-programacion">
                     {{ $scheduledProjects->count() }}
                 </span>
             </button>
@@ -264,20 +224,10 @@
 
 @include('backups.partials.modals')
 @include('backups.partials.modals-drive')
+</div>
 @endsection
 
 @push('js')
-<script>
-    window.BACKUP_ROUTES = {
-        storeProject: @json(route('respaldos.proyectos.store')),
-        testDraft: @json(route('respaldos.proyectos.test-draft')),
-        listDatabases: @json(route('respaldos.proyectos.list-databases')),
-        storeDrive: @json(route('respaldos.drive.store')),
-        driveFoldersTemplate: @json(url('/respaldos/drive/__ID__/carpetas')),
-        driveCreateFolderTemplate: @json(url('/respaldos/drive/__ID__/carpetas')),
-        schedulerTick: @json(route('respaldos.scheduler.tick')),
-        oauthRedirectUri: @json($oauthRedirectUri),
-    };
-</script>
+<script src="{{ asset('js/backups-shared.js') }}?v={{ filemtime(public_path('js/backups-shared.js')) }}"></script>
 <script src="{{ asset('js/backups.js') }}?v={{ filemtime(public_path('js/backups.js')) }}"></script>
 @endpush

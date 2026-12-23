@@ -2,16 +2,23 @@
 
 namespace App\Services\Backups;
 
+use App\Mail\DatabaseBackupMail;
 use App\Models\BackupExecution;
 use App\Models\BackupProject;
 use App\Services\AuditService;
+use App\Services\BackupNotificationService;
 use App\Services\ErrorLogService;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Throwable;
 
 class BackupRunnerService
 {
+    /**
+     * Maximum attachment size for SMTP/Gmail email delivery (20 MB).
+     */
+    protected const MAX_EMAIL_ATTACHMENT_BYTES = 20 * 1024 * 1024;
     public function __construct(
         protected SshDatabaseService $sshService,
         protected GoogleDriveService $driveService,
@@ -50,15 +57,20 @@ class BackupRunnerService
         try {
             $appendLog("Inicio de respaldo ({$triggerType}) para el proyecto «{$project->name}».");
 
-            if (!$project->driveAccount && !$project->keep_local_copy) {
+            $emailRecipients = $project->send_email ? $project->parsedEmailRecipients() : [];
+            $hasDrive = $project->driveAccount !== null;
+            $hasEmail = $project->send_email && count($emailRecipients) > 0;
+            $hasLocal = (bool) $project->keep_local_copy;
+
+            if (!$hasDrive && !$hasEmail && !$hasLocal) {
                 throw new RuntimeException(
-                    'El proyecto no tiene configurada una cuenta de Google Drive ni copia local habilitada. Configure una cuenta de Google Drive destino antes de ejecutar el respaldo.'
+                    'El proyecto no tiene configurado ningún destino de entrega (Google Drive, Correo Electrónico o Copia Local). Configure al menos uno antes de ejecutar el respaldo.'
                 );
             }
 
-            if ($project->driveAccount && !$project->driveAccount->isAuthorized()) {
+            if ($hasDrive && !$project->driveAccount->isAuthorized()) {
                 throw new RuntimeException(
-                    "La cuenta de Google Drive «{$project->driveAccount->name}» no está autorizada. Conéctela mediante OAuth 2.0 en la pestaña Cuentas Google Drive."
+                    "La cuenta de Google Drive «{$project->driveAccount->name}» no está autorizada. Conéctela mediante OAuth 2.0 en la sección Google Drive."
                 );
             }
 
@@ -79,7 +91,7 @@ class BackupRunnerService
             $driveWebViewLink = null;
             $targetFolderId = $project->effectiveDriveFolderId();
 
-            if ($project->driveAccount) {
+            if ($hasDrive) {
                 $uploaded = $this->driveService->uploadFile(
                     $project->driveAccount,
                     $localFilePath,
@@ -90,14 +102,64 @@ class BackupRunnerService
 
                 $driveFileId = $uploaded['id'];
                 $driveWebViewLink = $uploaded['webViewLink'];
+
+                $execution->update([
+                    'drive_file_id' => $driveFileId,
+                    'drive_web_view_link' => $driveWebViewLink,
+                ]);
             }
 
-            // 3. Limpiar archivo local temporal si no se solicitó copia local
+            // 3. Enviar por correo electrónico si está habilitado
+            $emailSent = false;
+            $emailError = null;
+            $recipientsStr = $hasEmail ? implode(', ', $emailRecipients) : null;
+
+            if ($hasEmail) {
+                $fileSize = (int) $dump['size_bytes'];
+                $attachSkippedForSize = $fileSize > self::MAX_EMAIL_ATTACHMENT_BYTES;
+
+                if ($attachSkippedForSize && !$hasDrive) {
+                    throw new RuntimeException(
+                        sprintf(
+                            'El archivo de respaldo (%s) supera el límite de 20 MB para enviarse adjunto por correo electrónico. Active la compresión GZIP o agregue Google Drive como destino para respaldos grandes.',
+                            $execution->formatted_size
+                        )
+                    );
+                }
+
+                $attachmentPath = $attachSkippedForSize ? null : $localFilePath;
+                $appendLog(
+                    $attachSkippedForSize
+                        ? "Archivo > 20 MB: enviando correo con enlace de Google Drive a {$recipientsStr}..."
+                        : "Enviando respaldo adjunto por correo electrónico a {$recipientsStr}..."
+                );
+
+                try {
+                    Mail::to($emailRecipients)->send(new DatabaseBackupMail(
+                        project: $project,
+                        execution: $execution->fresh(),
+                        attachmentPath: $attachmentPath,
+                        attachmentName: $dump['file_name'],
+                        attachmentSkippedForSize: $attachSkippedForSize,
+                    ));
+                    $emailSent = true;
+                    $appendLog("Correo electrónico enviado correctamente a {$recipientsStr}.");
+                } catch (Throwable $mailEx) {
+                    $emailError = $mailEx->getMessage();
+                    $appendLog("Error al enviar correo electrónico: {$emailError}");
+                    // Si el correo era el único destino remoto (sin Drive), fallar la ejecución
+                    if (!$hasDrive) {
+                        throw new RuntimeException("Falló el envío del respaldo por correo electrónico: {$emailError}", 0, $mailEx);
+                    }
+                }
+            }
+
+            // 4. Limpiar archivo local temporal si no se solicitó copia local
             if (!$project->keep_local_copy && $localFilePath && File::exists($localFilePath)) {
                 File::delete($localFilePath);
-                $appendLog('Archivo temporal local eliminado tras confirmación de subida a Google Drive.');
+                $appendLog('Archivo temporal local eliminado tras completar la entrega.');
             } elseif ($project->keep_local_copy) {
-                $appendLog("Copia local resguardada en almacenamiento privado del servidor.");
+                $appendLog('Copia local resguardada en almacenamiento privado del servidor.');
             }
 
             $finishedAt = now();
@@ -108,13 +170,16 @@ class BackupRunnerService
                 'status' => 'success',
                 'drive_file_id' => $driveFileId,
                 'drive_web_view_link' => $driveWebViewLink,
+                'email_sent' => $emailSent,
+                'email_recipients' => $recipientsStr,
+                'email_error' => $emailError,
                 'finished_at' => $finishedAt,
                 'duration_seconds' => $duration,
                 'output_log' => implode("\n", $logs),
                 'error_message' => null,
             ]);
 
-            // 4. Aplicar política de retención si retention_count > 0
+            // 5. Aplicar política de retención si retention_count > 0
             if ($project->retention_count > 0) {
                 $this->applyRetentionPolicy($project, $appendLog);
                 $execution->update(['output_log' => implode("\n", $logs)]);
@@ -139,10 +204,15 @@ class BackupRunnerService
                     'file_name' => $dump['file_name'],
                     'file_size_bytes' => $dump['size_bytes'],
                     'drive_file_id' => $driveFileId,
+                    'email_sent' => $emailSent,
+                    'email_recipients' => $recipientsStr,
                 ],
             ]);
 
-            return $execution->fresh(['project', 'driveAccount', 'triggeredByUser']);
+            $freshExecution = $execution->fresh(['project', 'driveAccount', 'triggeredByUser']);
+            BackupNotificationService::notificarRespaldoExitoso($project, $freshExecution);
+
+            return $freshExecution;
         } catch (Throwable $e) {
             if ($localFilePath && !$project->keep_local_copy && File::exists($localFilePath)) {
                 @File::delete($localFilePath);
@@ -174,7 +244,10 @@ class BackupRunnerService
                 'trigger_type' => $triggerType,
             ]);
 
-            return $execution->fresh(['project', 'driveAccount', 'triggeredByUser']);
+            $failedExecution = $execution->fresh(['project', 'driveAccount', 'triggeredByUser']);
+            BackupNotificationService::notificarRespaldoFallido($project, $failedExecution);
+
+            return $failedExecution;
         }
     }
 

@@ -9,7 +9,7 @@
                     <input type="search"
                            id="search-project-input"
                            name="search_project"
-                           class="form-control"
+                           class="form-control form-control-sm"
                            value="{{ request('search_project') }}"
                            placeholder="Buscar por nombre de proyecto, IP SSH o base de datos..."
                            autocorrect="off"
@@ -18,11 +18,11 @@
                 </div>
             </div>
             <div class="col-auto">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-primary btn-sm">
                     <i class="ti ti-filter me-1"></i> Filtrar
                 </button>
                 @if(request()->filled('search_project'))
-                    <a href="{{ route('respaldos.index', ['tab' => 'proyectos']) }}" class="btn btn-danger ms-1">
+                    <a href="{{ route('respaldos.index', ['tab' => 'proyectos']) }}" class="btn btn-danger btn-sm ms-1">
                         <i class="ti ti-x me-1"></i> Limpiar
                     </a>
                 @endif
@@ -32,48 +32,46 @@
 </div>
 
 <div tabindex="0" role="region" aria-label="Listado de proyectos de respaldo de bases de datos" class="table-responsive">
-    <table class="table table-vcenter card-table table-hover">
+    <table class="table table-vcenter card-table table-hover projects-compact-table mb-0">
         <thead>
             <tr>
-                <th>Proyecto / Motor</th>
+                <th>Proyecto / BD</th>
                 <th>Conexión SSH</th>
-                <th>Base de Datos Remota</th>
-                <th>Destino Google Drive</th>
+                <th>Destinos</th>
                 <th>Programación</th>
-                <th>Estado Conexión</th>
-                <th>Último Respaldo</th>
+                <th>Estado / Último</th>
                 <th class="text-center w-1">Acciones</th>
             </tr>
         </thead>
         <tbody>
             @forelse($projects as $project)
-            <tr>
+            <tr data-project-id="{{ $project->id }}">
                 <td>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="fw-bold text-dark">{{ $project->name }}</span>
+                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                        <span class="fw-bold text-dark text-truncate" style="max-width: 150px;" title="{{ $project->name }}">{{ $project->name }}</span>
                         <span class="badge {{ $project->engine_meta['class'] }}">{{ $project->engine_meta['label'] }}</span>
                         @if(!$project->is_active)
                             <span class="badge bg-secondary-lt text-secondary">Inactivo</span>
                         @endif
                     </div>
+                    <div class="font-monospace text-primary small text-truncate" style="max-width: 210px;" title="BD: {{ $project->db_name }} ({{ $project->db_host }}:{{ $project->db_port }})">
+                        <i class="ti ti-database me-1"></i>{{ $project->db_name === '*' ? 'Todas (*)' : $project->db_name }}
+                    </div>
                     @if($project->description)
-                        <div class="text-secondary small text-truncate" style="max-width: 240px;" title="{{ $project->description }}">
+                        <div class="text-secondary text-truncate" style="font-size: 0.74rem; max-width: 210px;" title="{{ $project->description }}">
                             {{ $project->description }}
                         </div>
                     @endif
                 </td>
                 <td>
-                    <div class="font-monospace small fw-semibold">{{ $project->ssh_host }}:{{ $project->ssh_port }}</div>
-                    <div class="text-secondary small">
-                        <i class="ti ti-user me-1"></i>{{ $project->ssh_username }}
-                        <span class="badge bg-secondary-lt text-secondary ms-1">
-                            {{ $project->ssh_auth_type === 'private_key' ? 'Llave' : 'Clave' }}
-                        </span>
+                    <div class="font-monospace small fw-semibold text-truncate" style="max-width: 165px;" title="{{ $project->ssh_host }}:{{ $project->ssh_port }}">
+                        {{ $project->ssh_host }}:{{ $project->ssh_port }}
                     </div>
-                </td>
-                <td>
-                    <div class="fw-semibold font-monospace small">{{ $project->db_name === '*' ? 'Todas (*)' : $project->db_name }}</div>
-                    <div class="text-secondary small font-monospace">
+                    <div class="text-secondary" style="font-size: 0.75rem;">
+                        <i class="ti ti-user me-1"></i>{{ $project->ssh_username }}
+                        <span class="badge bg-secondary-lt text-secondary ms-1">{{ $project->ssh_auth_type === 'private_key' ? 'Llave' : 'Clave' }}</span>
+                    </div>
+                    <div class="text-secondary font-monospace text-truncate" style="font-size: 0.72rem; max-width: 165px;" title="BD: {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})">
                         {{ $project->db_host }}:{{ $project->db_port }} ({{ $project->db_username }})
                     </div>
                 </td>
@@ -81,25 +79,39 @@
                     @if($project->driveAccount)
                         <div class="d-flex align-items-center gap-1">
                             <i class="ti ti-brand-google-drive text-success"></i>
-                            <span class="fw-medium small">{{ $project->driveAccount->name }}</span>
+                            <span class="fw-medium small text-truncate" style="max-width: 150px;" title="{{ $project->driveAccount->name }}">{{ $project->driveAccount->name }}</span>
                         </div>
-                        <div class="text-secondary small">
+                        <div class="text-secondary text-truncate" style="font-size: 0.74rem; max-width: 170px;">
                             @if($project->drive_folder_name)
                                 <i class="ti ti-folder me-1"></i>{{ $project->drive_folder_name }}
                             @elseif($project->drive_folder_id)
                                 <i class="ti ti-folder me-1"></i><span class="font-monospace">{{ \Illuminate\Support\Str::limit($project->drive_folder_id, 18) }}</span>
                             @elseif($project->driveAccount->default_folder_name)
-                                <i class="ti ti-folder me-1"></i>{{ $project->driveAccount->default_folder_name }} (Def.)
+                                <i class="ti ti-folder me-1"></i>{{ $project->driveAccount->default_folder_name }}
                             @else
                                 <i class="ti ti-folder me-1"></i>Raíz Mi Unidad
                             @endif
                         </div>
-                    @else
-                        <span class="badge bg-yellow-lt text-yellow">
-                            <i class="ti ti-alert-circle me-1"></i>Sin Drive
-                        </span>
+                    @endif
+
+                    @if($project->send_email && $project->email_recipients)
+                        <div class="d-flex align-items-center gap-1 {{ $project->driveAccount ? 'mt-1' : '' }}">
+                            <i class="ti ti-mail text-primary"></i>
+                            <span class="text-truncate" style="font-size: 0.74rem; max-width: 155px;" title="{{ $project->email_recipients }}">
+                                {{ $project->email_recipients }}
+                            </span>
+                        </div>
+                    @endif
+
+                    @if(!$project->driveAccount && !$project->send_email)
                         @if($project->keep_local_copy)
-                            <div class="text-secondary small mt-1">Solo copia local</div>
+                            <span class="badge bg-blue-lt text-blue">
+                                <i class="ti ti-device-floppy me-1"></i>Solo local
+                            </span>
+                        @else
+                            <span class="badge bg-yellow-lt text-yellow">
+                                <i class="ti ti-alert-circle me-1"></i>Sin destino
+                            </span>
                         @endif
                     @endif
                 </td>
@@ -116,69 +128,61 @@
                         @endcan
                         <div>
                             <div class="small fw-semibold schedule-summary-text">{{ $project->schedule_summary }}</div>
-                            <div class="text-secondary small next-run-text">
+                            <div class="text-secondary next-run-text" style="font-size: 0.73rem;">
                                 @if($project->schedule_enabled && $project->next_run_at)
-                                    Próx: {{ $project->next_run_at->format('d/m/Y h:i A') }}
+                                    Próx: {{ $project->next_run_at->format('d/m H:i') }}
                                 @else
-                                    Ejecución bajo demanda
+                                    Bajo demanda
                                 @endif
                             </div>
                         </div>
                     </div>
                 </td>
                 <td>
-                    @if($project->last_connection_status === 'ok')
-                        <span class="badge bg-green-lt text-green">
-                            <i class="ti ti-plug-connected me-1"></i>Verificada
-                        </span>
-                        <div class="text-secondary small mt-1">
-                            {{ $project->last_connection_checked_at?->diffForHumans() }}
-                        </div>
-                    @elseif($project->last_connection_status === 'error')
-                        <span class="badge bg-red-lt text-red" title="{{ $project->last_connection_message }}">
-                            <i class="ti ti-plug-off me-1"></i>Con Error
-                        </span>
-                        <div class="text-danger small mt-1 text-truncate" style="max-width: 170px;" title="{{ $project->last_connection_message }}">
-                            {{ $project->last_connection_message }}
-                        </div>
-                    @else
-                        <span class="badge bg-secondary-lt text-secondary">Sin probar</span>
-                    @endif
-                </td>
-                <td>
-                    @if($project->latestExecution)
-                        @php $exec = $project->latestExecution; $badge = $exec->status_badge; @endphp
-                        <span class="badge {{ $badge['class'] }}">
-                            <i class="ti {{ $badge['icon'] }} me-1"></i>{{ $badge['label'] }}
-                        </span>
-                        <div class="text-secondary small mt-1">
-                            {{ $exec->created_at->format('d/m H:i') }}
-                            @if($exec->file_size_bytes)
-                                · {{ $exec->formatted_size }}
-                            @endif
-                        </div>
-                        @if($exec->drive_web_view_link)
-                            <a href="{{ $exec->drive_web_view_link }}" target="_blank" rel="noopener noreferrer" class="small text-primary">
-                                <i class="ti ti-external-link me-1"></i>Ver en Drive
-                            </a>
+                    <div class="mb-1 connection-status-container">
+                        @if($project->last_connection_status === 'ok')
+                            <span class="badge bg-success text-white fw-semibold" title="Verificada {{ $project->last_connection_checked_at?->diffForHumans() }}">
+                                <i class="ti ti-wifi me-1"></i>En línea
+                            </span>
+                        @elseif($project->last_connection_status === 'error')
+                            <span class="badge bg-danger text-white fw-semibold" title="{{ $project->last_connection_message }}">
+                                <i class="ti ti-wifi-off me-1"></i>Con Error
+                            </span>
+                        @else
+                            <span class="badge bg-secondary-lt text-secondary">Sin probar</span>
                         @endif
-                    @else
-                        <span class="text-secondary small">Sin ejecuciones</span>
-                    @endif
+                    </div>
+
+                    <div class="last-execution-container">
+                        @if($project->latestExecution)
+                            @php $exec = $project->latestExecution; $badge = $exec->status_badge; @endphp
+                            <div class="d-flex align-items-center gap-1 flex-wrap" style="font-size: 0.73rem;">
+                                <span class="badge {{ $badge['class'] }}">{{ $badge['label'] }}</span>
+                                <span class="text-secondary">{{ $exec->created_at->format('d/m H:i') }}</span>
+                                @if($exec->drive_web_view_link)
+                                    <a href="{{ $exec->drive_web_view_link }}" target="_blank" rel="noopener noreferrer" class="text-primary" title="Abrir respaldo en Google Drive">
+                                        <i class="ti ti-external-link"></i>
+                                    </a>
+                                @endif
+                            </div>
+                        @else
+                            <div class="text-secondary" style="font-size: 0.73rem;">Sin ejecuciones</div>
+                        @endif
+                    </div>
                 </td>
                 <td class="text-center">
                     <div class="btn-list flex-nowrap justify-content-center">
                         @can('ejecutar-respaldos')
                         <button type="button"
-                                class="btn btn-icon btn-outline-primary btn-test-project"
+                                class="btn btn-sm btn-icon btn-success btn-test-project"
                                 data-url="{{ route('respaldos.proyectos.test', $project) }}"
                                 data-name="{{ $project->name }}"
                                 title="Comprobar conexión SSH y base de datos remota"
                                 aria-label="Comprobar conexión de {{ $project->name }}">
-                            <i class="ti ti-plug-connected"></i>
+                            <i class="ti ti-wifi"></i>
                         </button>
                         <button type="button"
-                                class="btn btn-icon btn-success btn-run-project"
+                                class="btn btn-sm btn-icon btn-success btn-run-project"
                                 data-url="{{ route('respaldos.proyectos.run', $project) }}"
                                 data-name="{{ $project->name }}"
                                 title="Ejecutar respaldo manual ahora"
@@ -189,7 +193,7 @@
 
                         @can('editar-respaldos')
                         <button type="button"
-                                class="btn btn-icon btn-primary btn-edit-project"
+                                class="btn btn-sm btn-icon btn-primary btn-edit-project"
                                 data-edit-url="{{ route('respaldos.proyectos.edit', $project) }}"
                                 data-update-url="{{ route('respaldos.proyectos.update', $project) }}"
                                 title="Editar proyecto"
@@ -200,7 +204,7 @@
 
                         @can('eliminar-respaldos')
                         <button type="button"
-                                class="btn btn-icon btn-danger btn-delete-item"
+                                class="btn btn-sm btn-icon btn-danger btn-delete-item"
                                 data-url="{{ route('respaldos.proyectos.destroy', $project) }}"
                                 data-name="{{ $project->name }}"
                                 data-entity="el proyecto de respaldo"
@@ -214,13 +218,13 @@
             </tr>
             @empty
             <tr>
-                <td colspan="8" class="text-center py-5">
+                <td colspan="6" class="text-center py-5">
                     <div class="mb-2">
                         <i class="ti ti-database-off text-secondary" style="font-size: 2.5rem;"></i>
                     </div>
                     <h4 class="mb-1">Aún no hay proyectos de respaldo registrados</h4>
                     <p class="text-secondary mb-3">
-                        Agregue su primer proyecto indicando las credenciales SSH, la base de datos remota, la cuenta de Google Drive y la hora programada.
+                        Agregue su primer proyecto indicando las credenciales SSH, la base de datos remota, el destino (Google Drive y/o correo) y la hora programada.
                     </p>
                     @can('crear-respaldos')
                     <button type="button" class="btn btn-success fw-bold" id="btn-open-new-project-empty">

@@ -19,6 +19,9 @@ class BackupExecution extends Model
         'drive_folder_id',
         'drive_file_id',
         'drive_web_view_link',
+        'email_sent',
+        'email_recipients',
+        'email_error',
         'started_at',
         'finished_at',
         'duration_seconds',
@@ -31,6 +34,7 @@ class BackupExecution extends Model
         return [
             'file_size_bytes' => 'integer',
             'duration_seconds' => 'integer',
+            'email_sent' => 'boolean',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];

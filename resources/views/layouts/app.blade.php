@@ -16,6 +16,7 @@
     <link href="https://cdn.jsdelivr.net/npm/@tabler/core@latest/dist/css/tabler-flags.min.css" rel="stylesheet"/>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="{{ asset('css/notifications.css') }}?v={{ filemtime(public_path('css/notifications.css')) }}" rel="stylesheet">
     
     <style>
         @import url('https://rsms.me/inter/inter.css');
@@ -224,6 +225,28 @@
                                 <span class="nav-link-title">Mi Perfil</span>
                             </a>
                         </li>
+                        @php
+                            $unreadAlertsCount = 0;
+                            try {
+                                $unreadAlertsCount = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
+                            } catch (\Throwable $e) {
+                                $unreadAlertsCount = 0;
+                            }
+                        @endphp
+                        <li class="nav-item {{ request()->is('notificaciones*') ? 'active' : '' }}">
+                            <a class="nav-link d-flex align-items-center justify-content-between" href="{{ route('notificaciones.index') }}">
+                                <div class="d-flex align-items-center">
+                                    <span class="nav-link-icon">
+                                        <i class="ti ti-bell" style="color: #f59f00 !important;"></i>
+                                    </span>
+                                    <span class="nav-link-title">Notificaciones</span>
+                                </div>
+                                <span class="badge bg-danger text-white rounded-pill ms-auto app-sidebar-unread-badge {{ $unreadAlertsCount > 0 ? '' : 'd-none' }}"
+                                      style="font-size: 0.72rem; padding: 2px 7px; font-weight: 700;">
+                                    {{ $unreadAlertsCount > 99 ? '99+' : $unreadAlertsCount }}
+                                </span>
+                            </a>
+                        </li>
                         @can('ver-respaldos')
                         <li class="nav-item {{ request()->is('respaldos*') ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('respaldos.index') }}">
@@ -343,25 +366,8 @@
                     </button>
                     <div class="collapse navbar-collapse" id="navbar-menu">
                     </div>
-                    <div class="navbar-nav flex-row ms-auto">
-                        <div class="nav-item dropdown d-none d-md-flex me-3">
-                            <a href="#" class="nav-link px-0" data-bs-toggle="dropdown" tabindex="-1" aria-label="Show notifications">
-                                <i class="ti ti-bell fs-2"></i>
-                                <span class="badge bg-red badge-notification"></span>
-                            </a>
-                            <div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card">
-                                <div class="card">
-                                    <div class="card-header">
-                                        <h3 class="card-title">Notificaciones</h3>
-                                    </div>
-                                    <div class="list-group list-group-flush list-group-hoverable">
-                                        <div class="list-group-item">
-                                            <div class="text-secondary">No hay notificaciones nuevas.</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="navbar-nav flex-row ms-auto align-items-center">
+                        @include('components.notifications-bell', ['unreadAlertsCount' => $unreadAlertsCount])
                         <div class="nav-item dropdown">
                             <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown" aria-label="Open user menu" aria-expanded="false">
                                 <div class="d-none d-xl-block pe-2 text-end">
@@ -428,6 +434,7 @@
     <!-- Libs JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('js/notifications-bell.js') }}?v={{ filemtime(public_path('js/notifications-bell.js')) }}"></script>
     @stack('js')
     
     @if(request()->is('configuracion/usuarios*'))

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\DatabaseBackupMail;
 use App\Models\BackupExecution;
 use App\Models\BackupProject;
 use App\Models\DriveAccount;
@@ -12,6 +13,7 @@ use App\Services\Backups\SshDatabaseService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Tests\TestCase;
 
@@ -37,11 +39,16 @@ class BackupModuleTest extends TestCase
         $response->assertSee('Proyectos y Respaldos');
         $response->assertSee('Programación Automática');
 
-        // Separate dedicated Google Drive accounts section
+        // Separate dedicated Google Drive accounts section + dynamic JSON listing endpoint
         $driveResponse = $this->actingAs($this->admin)->get(route('drive.index'));
         $driveResponse->assertOk();
         $driveResponse->assertSee('Cuentas de Google Drive');
         $driveResponse->assertSee('AGREGAR CUENTA DRIVE');
+
+        $dataResponse = $this->actingAs($this->admin)->getJson(route('drive.data', ['status' => 'all', 'per_page' => 10]));
+        $dataResponse->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonStructure(['stats' => ['total', 'active', 'pending_or_error', 'linked_projects'], 'data', 'meta']);
     }
 
     public function test_can_create_edit_and_delete_drive_account_with_encrypted_secrets(): void
@@ -137,6 +144,7 @@ class BackupModuleTest extends TestCase
             'db_name' => 'db_produccion',
             'db_username' => 'db_user',
             'db_password' => '',
+            'drive_account_id' => $drive->id,
             'schedule_enabled' => true,
             'schedule_frequency' => 'weekly',
             'schedule_time' => '04:15',
@@ -363,5 +371,96 @@ class BackupModuleTest extends TestCase
         $this->assertTrue($res['success']);
         $this->assertSame('id_inversiones_kombi', $res['meta']['folder_id']);
         $this->assertSame('BackupsServidor / inversiones_kombi', $res['meta']['folder_name']);
+    }
+
+    public function test_backup_can_be_delivered_by_email_only_without_drive_account(): void
+    {
+        Mail::fake();
+
+        // Reject project with no delivery destination at all
+        $invalidResp = $this->actingAs($this->admin)->postJson(route('respaldos.proyectos.store'), [
+            'name' => 'Sin Destino',
+            'db_engine' => 'mariadb',
+            'ssh_host' => '203.0.113.99',
+            'ssh_port' => 22,
+            'ssh_username' => 'root',
+            'ssh_auth_type' => 'password',
+            'ssh_password' => 'secret',
+            'db_host' => '127.0.0.1',
+            'db_port' => 3306,
+            'db_name' => 'mi_bd',
+            'db_username' => 'root',
+            'drive_account_id' => null,
+            'send_email' => false,
+            'keep_local_copy' => false,
+            'schedule_enabled' => false,
+            'schedule_frequency' => 'daily',
+            'schedule_time' => '02:00',
+        ]);
+        $invalidResp->assertStatus(422)->assertJsonValidationErrors(['drive_account_id']);
+
+        // Create project with Email ONLY (no Drive account)
+        $createResp = $this->actingAs($this->admin)->postJson(route('respaldos.proyectos.store'), [
+            'name' => 'Proyecto Solo Correo',
+            'db_engine' => 'mariadb',
+            'ssh_host' => '203.0.113.99',
+            'ssh_port' => 22,
+            'ssh_username' => 'root',
+            'ssh_auth_type' => 'password',
+            'ssh_password' => 'secret',
+            'db_host' => '127.0.0.1',
+            'db_port' => 3306,
+            'db_name' => 'mi_bd',
+            'db_username' => 'root',
+            'drive_account_id' => null,
+            'send_email' => true,
+            'email_recipients' => 'destino1@example.com, destino2@example.com',
+            'keep_local_copy' => false,
+            'schedule_enabled' => false,
+            'schedule_frequency' => 'daily',
+            'schedule_time' => '02:00',
+        ]);
+        $createResp->assertOk()->assertJsonPath('success', true);
+
+        $project = BackupProject::where('name', 'Proyecto Solo Correo')->firstOrFail();
+        $this->assertNull($project->drive_account_id);
+        $this->assertTrue($project->send_email);
+
+        $mockSsh = Mockery::mock(SshDatabaseService::class);
+        $mockSsh->shouldReceive('createDumpAndDownload')->once()->andReturnUsing(function ($proj, $localDir, $log) {
+            if (!is_dir($localDir)) {
+                mkdir($localDir, 0755, true);
+            }
+            $fileName = 'proyecto_solo_correo_mi_bd.sql.gz';
+            $path = $localDir . DIRECTORY_SEPARATOR . $fileName;
+            file_put_contents($path, gzencode('-- SQL BACKUP FOR EMAIL --'));
+            $log('Volcado completado.');
+
+            return [
+                'file_path' => $path,
+                'file_name' => $fileName,
+                'size_bytes' => filesize($path),
+                'compressed' => true,
+            ];
+        });
+        $this->app->instance(SshDatabaseService::class, $mockSsh);
+
+        $runResp = $this->actingAs($this->admin)->postJson(route('respaldos.proyectos.run', $project));
+        $runResp->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('execution.email_sent', true);
+
+        Mail::assertSent(DatabaseBackupMail::class, function (DatabaseBackupMail $mail) {
+            return $mail->hasTo('destino1@example.com')
+                && $mail->hasTo('destino2@example.com')
+                && !$mail->attachmentSkippedForSize;
+        });
+
+        $this->assertDatabaseHas('backup_executions', [
+            'backup_project_id' => $project->id,
+            'status' => 'success',
+            'drive_file_id' => null,
+            'email_sent' => true,
+        ]);
     }
 }

@@ -1,115 +1,147 @@
 document.addEventListener('DOMContentLoaded', function () {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const routes = window.BACKUP_ROUTES || {};
+    'use strict';
+
+    const root = document.getElementById('backups-module-root');
+    if (!root || !window.BackupShared) return;
+
+    const {
+        csrfToken,
+        escapeHtml,
+        safeJsonResponse,
+        handleAuthOrCsrfError,
+        renderDiagnosticHtml,
+        initFolderExplorer,
+    } = window.BackupShared;
+
+    const routes = {
+        statusesUrl: root.dataset.statusesUrl || '',
+        storeProject: root.dataset.storeProjectUrl || '',
+        testDraft: root.dataset.testDraftUrl || '',
+        listDatabases: root.dataset.listDatabasesUrl || '',
+        driveFoldersTemplate: root.dataset.driveFoldersTemplate || '',
+        driveCreateFolderTemplate: root.dataset.driveCreateFolderTemplate || '',
+        schedulerTick: root.dataset.schedulerTickUrl || '',
+    };
 
     const projectModalEl = document.getElementById('modal-project');
-    const driveModalEl = document.getElementById('modal-drive');
     const diagnosticModalEl = document.getElementById('modal-diagnostic');
-    const foldersModalEl = document.getElementById('modal-drive-folders');
     const executionModalEl = document.getElementById('modal-execution-log');
 
     const projectModal = projectModalEl ? new bootstrap.Modal(projectModalEl) : null;
-    const driveModal = driveModalEl ? new bootstrap.Modal(driveModalEl) : null;
     const diagnosticModal = diagnosticModalEl ? new bootstrap.Modal(diagnosticModalEl) : null;
-    const foldersModal = foldersModalEl ? new bootstrap.Modal(foldersModalEl) : null;
     const executionModal = executionModalEl ? new bootstrap.Modal(executionModalEl) : null;
 
-    // Listen for OAuth completion from the new Google authorization tab
-    window.addEventListener('message', function (event) {
-        if (event?.data?.type !== 'drive-oauth-complete') return;
-        Swal.fire({
-            icon: event.data.success ? 'success' : 'error',
-            title: event.data.success ? '¡Google Drive Conectado!' : 'Error de Autorización',
-            text: event.data.message || '',
-            confirmButtonColor: '#2fb344',
-        }).then(() => window.location.reload());
-    });
-
     // -------------------------------------------------------------------------
-    // Helpers
+    // Live Dynamic Status Renderers & Background Polling (No Page Reload!)
     // -------------------------------------------------------------------------
-    function escapeHtml(str) {
-        return String(str ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
-    async function safeJsonResponse(response) {
-        const text = await response.text();
-        let data = {};
-        try {
-            data = text ? JSON.parse(text) : {};
-        } catch {
-            data = { message: text ? 'Respuesta inesperada del servidor.' : '' };
+    function renderConnectionBadge(status, titleText) {
+        if (status === 'testing') {
+            return `<span class="badge bg-blue-lt text-blue"><span class="spinner-border spinner-border-sm me-1" style="width: 0.65rem; height: 0.65rem;"></span>Probando...</span>`;
         }
-        return { ok: response.ok, status: response.status, data };
-    }
-
-    function handleAuthOrCsrfError(status) {
-        if (status === 401 || status === 419) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Sesión expirada',
-                text: 'Tu sesión o token de seguridad caducó por inactividad. Recarga la página para continuar.',
-                confirmButtonText: 'Recargar página',
-                confirmButtonColor: '#2fb344',
-            }).then(() => window.location.reload());
-            return true;
+        if (status === 'ok') {
+            return `<span class="badge bg-success text-white fw-semibold" title="${escapeHtml(titleText || 'Conexión verificada')}"><i class="ti ti-wifi me-1"></i>En línea</span>`;
         }
-        return false;
+        if (status === 'error') {
+            return `<span class="badge bg-danger text-white fw-semibold" title="${escapeHtml(titleText || 'Error de conexión')}"><i class="ti ti-wifi-off me-1"></i>Con Error</span>`;
+        }
+        return `<span class="badge bg-secondary-lt text-secondary">Sin probar</span>`;
     }
 
-    function renderDiagnosticHtml(result) {
-        const isOk = Boolean(result.success);
-        const bannerClass = isOk ? 'alert-success' : 'alert-danger';
-        const bannerIcon = isOk ? 'ti-circle-check' : 'ti-alert-octagon';
-
-        let html = `
-            <div class="alert ${bannerClass} mb-3">
-                <div class="d-flex align-items-start gap-2">
-                    <i class="ti ${bannerIcon} fs-2 mt-1"></i>
-                    <div>
-                        <div class="fw-bold">${isOk ? 'Conexión Exitosa' : 'Se detectaron errores de conexión'}</div>
-                        <div class="small">${escapeHtml(result.summary || '')}</div>
-                    </div>
-                </div>
+    function renderLatestExecution(exec) {
+        if (!exec) {
+            return `<div class="text-secondary" style="font-size: 0.73rem;">Sin ejecuciones</div>`;
+        }
+        if (exec.status === 'running') {
+            return `<div class="d-flex align-items-center gap-1" style="font-size: 0.73rem;"><span class="badge bg-blue-lt text-blue"><span class="spinner-border spinner-border-sm me-1" style="width: 0.65rem; height: 0.65rem;"></span>En ejecución...</span></div>`;
+        }
+        const badge = exec.status_badge || { class: 'bg-secondary-lt text-secondary', label: exec.status };
+        const driveLink = exec.drive_web_view_link
+            ? `<a href="${escapeHtml(exec.drive_web_view_link)}" target="_blank" rel="noopener noreferrer" class="text-primary" title="Abrir respaldo en Google Drive"><i class="ti ti-external-link"></i></a>`
+            : '';
+        return `
+            <div class="d-flex align-items-center gap-1 flex-wrap" style="font-size: 0.73rem;">
+                <span class="badge ${escapeHtml(badge.class)}">${escapeHtml(badge.label)}</span>
+                <span class="text-secondary">${escapeHtml(exec.created_at_short || '')}</span>
+                ${driveLink}
             </div>
-            <div class="d-flex flex-column gap-2">
         `;
+    }
 
-        const steps = Array.isArray(result.steps) ? result.steps : [];
-        for (const step of steps) {
-            const stepOk = step.status === 'ok';
-            html += `
-                <div class="diagnostic-step ${stepOk ? 'step-ok' : 'step-error'}">
-                    <div class="d-flex align-items-center justify-content-between gap-2">
-                        <div class="fw-bold small">
-                            <i class="ti ${stepOk ? 'ti-circle-check text-success' : 'ti-circle-x text-danger'} me-1"></i>
-                            Paso ${escapeHtml(step.step)}: ${escapeHtml(step.title)}
-                        </div>
-                        <span class="badge ${stepOk ? 'bg-green-lt text-green' : 'bg-red-lt text-red'}">
-                            ${stepOk ? 'OK' : 'ERROR'}
-                        </span>
-                    </div>
-                    <div class="small mt-1 ${stepOk ? 'text-dark' : 'text-danger fw-medium'}">
-                        ${escapeHtml(step.message)}
-                    </div>
-                    ${step.details ? `<div class="diagnostic-trace mt-2">${escapeHtml(step.details)}</div>` : ''}
-                    ${step.suggestion ? `
-                        <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small">
-                            <i class="ti ti-bulb me-1"></i><strong>Cómo solucionarlo:</strong> ${escapeHtml(step.suggestion)}
-                        </div>
-                    ` : ''}
-                </div>
-            `;
+    function applyProjectRowStatus(row, info) {
+        if (!row || !info) return;
+        const connEl = row.querySelector('.connection-status-container');
+        if (connEl) {
+            const title = info.last_connection_status === 'ok'
+                ? (info.last_connection_checked_human ? `Verificada ${info.last_connection_checked_human}` : 'Verificada')
+                : (info.last_connection_message || '');
+            connEl.innerHTML = renderConnectionBadge(info.last_connection_status, title);
         }
 
-        html += '</div>';
-        return html;
+        const execEl = row.querySelector('.last-execution-container');
+        if (execEl && info.latest_execution !== undefined) {
+            execEl.innerHTML = renderLatestExecution(info.latest_execution);
+        }
+
+        const sw = row.querySelector('.toggle-schedule-switch');
+        if (sw && !sw.disabled && typeof info.schedule_enabled === 'boolean') {
+            sw.checked = info.schedule_enabled;
+        }
+        const summaryEl = row.querySelector('.schedule-summary-text');
+        if (summaryEl && info.schedule_summary) {
+            summaryEl.textContent = info.schedule_summary;
+        }
+        const nextEl = row.querySelector('.next-run-text');
+        if (nextEl && typeof info.schedule_enabled === 'boolean') {
+            nextEl.textContent = info.schedule_enabled && info.next_run_short
+                ? `Próx: ${info.next_run_short}`
+                : 'Bajo demanda';
+        }
     }
+
+    function pollProjectStatuses() {
+        if (!routes.statusesUrl || document.hidden) return;
+        fetch(routes.statusesUrl, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        })
+            .then(safeJsonResponse)
+            .then(({ ok, data }) => {
+                if (!ok || !data.success) return;
+
+                if (data.counts) {
+                    const elP = document.getElementById('tab-count-proyectos');
+                    const elH = document.getElementById('tab-count-historial');
+                    const elS = document.getElementById('tab-count-programacion');
+                    if (elP) elP.textContent = String(data.counts.projects ?? 0);
+                    if (elH) elH.textContent = String(data.counts.executions ?? 0);
+                    if (elS) elS.textContent = String(data.counts.scheduled ?? 0);
+                }
+
+                (data.projects || []).forEach((info) => {
+                    const row = document.querySelector(`tr[data-project-id="${info.id}"]`);
+                    applyProjectRowStatus(row, info);
+                });
+            })
+            .catch(() => {
+                // Silent background poll retry on next tick
+            });
+    }
+
+    if (routes.statusesUrl) {
+        setInterval(pollProjectStatuses, 20000);
+    }
+
+    const folderExplorer = initFolderExplorer({
+        foldersTemplate: routes.driveFoldersTemplate,
+        createFolderTemplate: routes.driveCreateFolderTemplate,
+        onSelectFolder(id, name) {
+            const idInput = document.getElementById('proj-drive-folder-id');
+            const nameInput = document.getElementById('proj-drive-folder-name');
+            const hint = document.getElementById('proj-drive-folder-label-hint');
+            if (idInput) idInput.value = id;
+            if (nameInput) nameInput.value = name;
+            if (hint) hint.textContent = `Carpeta seleccionada: ${name}`;
+        },
+    });
 
     // -------------------------------------------------------------------------
     // Accessible Tabs (no page reload, updates URL query param)
@@ -151,50 +183,6 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // -------------------------------------------------------------------------
-    // Secret visibility toggle buttons
-    // -------------------------------------------------------------------------
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.toggle-secret-btn');
-        if (!btn) return;
-        const input = btn.closest('.input-group')?.querySelector('input');
-        const icon = btn.querySelector('i');
-        if (!input || !icon) return;
-
-        const showing = input.type === 'password';
-        input.type = showing ? 'text' : 'password';
-        btn.setAttribute('aria-pressed', showing ? 'true' : 'false');
-        icon.classList.toggle('ti-eye', !showing);
-        icon.classList.toggle('ti-eye-off', showing);
-    });
-
-    // -------------------------------------------------------------------------
-    // Copy to clipboard buttons
-    // -------------------------------------------------------------------------
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-copy-target');
-        if (!btn) return;
-        const target = document.querySelector(btn.dataset.copyTarget);
-        if (!target) return;
-
-        const text = target.textContent.trim();
-        navigator.clipboard?.writeText(text).then(() => {
-            Swal.fire({
-                icon: 'success',
-                title: 'Copiado al portapapeles',
-                timer: 1400,
-                showConfirmButton: false,
-            });
-        }).catch(() => {
-            Swal.fire({
-                icon: 'info',
-                title: 'Copie manualmente',
-                text: text,
-                confirmButtonColor: '#2fb344',
-            });
-        });
-    });
-
-    // -------------------------------------------------------------------------
     // Project Modal: Form State & Dynamic Fields
     // -------------------------------------------------------------------------
     const projectForm = document.getElementById('project-form');
@@ -211,11 +199,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const dbPortInput = document.getElementById('proj-db-port');
     const schedEnabledCheckbox = document.getElementById('proj-schedule-enabled');
     const schedFreqSelect = document.getElementById('proj-schedule-frequency');
+    const sendEmailCheckbox = document.getElementById('proj-send-email');
+    const emailRecipientsWrap = document.getElementById('email-recipients-wrapper');
+    const emailRecipientsLabel = document.getElementById('proj-email-recipients-label');
 
     function syncSshAuthVisibility() {
         const isKey = sshAuthSelect?.value === 'private_key';
         sshPassWrap?.classList.toggle('d-none', isKey);
         sshKeyWrap?.classList.toggle('d-none', !isKey);
+    }
+
+    function syncEmailVisibility() {
+        const enabled = Boolean(sendEmailCheckbox?.checked);
+        if (emailRecipientsWrap) {
+            emailRecipientsWrap.style.opacity = enabled ? '1' : '0.55';
+        }
+        emailRecipientsLabel?.classList.toggle('required', enabled);
     }
 
     function syncScheduleVisibility() {
@@ -233,6 +232,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     sshAuthSelect?.addEventListener('change', syncSshAuthVisibility);
+    sendEmailCheckbox?.addEventListener('change', syncEmailVisibility);
     schedEnabledCheckbox?.addEventListener('change', syncScheduleVisibility);
     schedFreqSelect?.addEventListener('change', syncScheduleVisibility);
 
@@ -264,8 +264,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('proj-retention-count').value = '7';
         document.getElementById('proj-schedule-time').value = '02:00';
         document.getElementById('proj-drive-folder-name').value = '';
-        document.getElementById('proj-drive-folder-label-hint').textContent =
-            'Si se deja vacío, se usará la carpeta por defecto de la cuenta de Drive.';
+        document.getElementById('proj-drive-folder-label-hint').innerHTML =
+            'Acepta ruta (ej: <code>BackupsServidor/inversiones_kombi</code>), URL completa de Drive, ID o el botón «Elegir Carpeta».';
 
         document.getElementById('ssh-password-edit-hint')?.classList.add('d-none');
         document.getElementById('ssh-key-edit-hint')?.classList.add('d-none');
@@ -274,6 +274,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('proj-ssh-key-label')?.classList.add('required');
 
         syncSshAuthVisibility();
+        syncEmailVisibility();
         syncScheduleVisibility();
         projectModal?.show();
     }
@@ -281,23 +282,42 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-open-new-project')?.addEventListener('click', resetProjectModalForCreate);
     document.getElementById('btn-open-new-project-empty')?.addEventListener('click', resetProjectModalForCreate);
 
+    document.getElementById('btn-pick-project-drive-folder')?.addEventListener('click', function () {
+        const accountId = document.getElementById('proj-drive-account')?.value;
+        if (!accountId) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Seleccione una cuenta Drive',
+                text: 'Primero elija una cuenta de Google Drive conectada para explorar sus carpetas.',
+                confirmButtonColor: '#2fb344',
+            });
+            return;
+        }
+        folderExplorer?.open(
+            accountId,
+            'project',
+            '<i class="ti ti-folder-search text-primary me-1"></i> Seleccionar Carpeta en Google Drive'
+        );
+    });
+
     // Edit Project button
     document.addEventListener('click', function (e) {
         const btn = e.target.closest('.btn-edit-project');
         if (!btn || !projectForm) return;
 
-        const editUrl = btn.dataset.editUrl;
-        const updateUrl = btn.dataset.updateUrl;
-
         projectAlert.classList.add('d-none');
         projectInlineDiag.classList.add('d-none');
         projectInlineDiag.innerHTML = '';
 
-        fetch(editUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-            .then((r) => r.json())
-            .then(({ project }) => {
+        fetch(btn.dataset.editUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(safeJsonResponse)
+            .then(({ ok, status, data }) => {
+                if (handleAuthOrCsrfError(status)) return;
+                if (!ok || !data.project) return;
+                const project = data.project;
+
                 projectForm.reset();
-                projectForm.action = updateUrl;
+                projectForm.action = btn.dataset.updateUrl;
                 let methodInput = projectForm.querySelector('input[name="_method"]');
                 if (!methodInput) {
                     methodInput = document.createElement('input');
@@ -334,6 +354,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     : 'Si se deja vacío, se usará la carpeta por defecto de la cuenta de Drive.';
 
                 document.getElementById('proj-retention-count').value = project.retention_count ?? 7;
+                document.getElementById('proj-send-email').checked = Boolean(project.send_email);
+                document.getElementById('proj-email-recipients').value = project.email_recipients || '';
                 document.getElementById('proj-keep-local').checked = Boolean(project.keep_local_copy);
 
                 document.getElementById('proj-schedule-enabled').checked = Boolean(project.schedule_enabled);
@@ -373,8 +395,7 @@ document.addEventListener('DOMContentLoaded', function () {
         projectErrorList.innerHTML = '';
 
         const formData = new FormData(projectForm);
-        // Ensure unchecked checkboxes submit explicit 0
-        ['compress_gzip', 'keep_local_copy', 'schedule_enabled'].forEach((name) => {
+        ['compress_gzip', 'send_email', 'keep_local_copy', 'schedule_enabled'].forEach((name) => {
             if (!formData.has(name)) formData.set(name, '0');
         });
 
@@ -460,10 +481,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 'X-CSRF-TOKEN': csrfToken,
             },
         })
-            .then(async (r) => ({ ok: r.ok, data: await r.json() }))
-            .then(({ ok, data }) => {
+            .then(safeJsonResponse)
+            .then(({ status, data }) => {
+                if (handleAuthOrCsrfError(status)) return;
                 if (data.errors) {
-                    const msgs = Object.values(data.errors).map((e) => e[0]).join(' ');
+                    const msgs = Object.values(data.errors).map((err) => err[0]).join(' ');
                     projectInlineDiag.innerHTML = `<div class="alert alert-danger mb-0">${escapeHtml(msgs)}</div>`;
                     return;
                 }
@@ -500,8 +522,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 'X-CSRF-TOKEN': csrfToken,
             },
         })
-            .then((r) => r.json())
-            .then((data) => {
+            .then(safeJsonResponse)
+            .then(({ status, data }) => {
+                if (handleAuthOrCsrfError(status)) return;
                 if (!data.success) {
                     Swal.fire({
                         icon: 'error',
@@ -564,76 +587,30 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // -------------------------------------------------------------------------
-    // Test Saved Project Connection (from table row)
+    // Test Saved Project Connection, Run Manual Backup, Execution Logs, Delete
     // -------------------------------------------------------------------------
     document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-test-project, .btn-test-drive');
-        if (!btn) return;
+        const testBtn = e.target.closest('.btn-test-project');
+        if (testBtn) {
+            const row = testBtn.closest('tr');
+            const connEl = row?.querySelector('.connection-status-container');
+            if (connEl) {
+                connEl.innerHTML = renderConnectionBadge('testing');
+            }
 
-        const url = btn.dataset.url;
-        const name = btn.dataset.name;
-        const diagTitle = document.getElementById('modal-diagnostic-title');
-        const diagBody = document.getElementById('modal-diagnostic-body');
+            const diagTitle = document.getElementById('modal-diagnostic-title');
+            const diagBody = document.getElementById('modal-diagnostic-body');
+            diagTitle.textContent = `Diagnóstico de Conexión — ${testBtn.dataset.name}`;
+            diagBody.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary mb-3" role="status"></div>
+                    <div class="fw-bold">Comprobando conectividad remota...</div>
+                    <div class="text-secondary small">Verificando red, autenticación SSH, BD remota y Google Drive.</div>
+                </div>
+            `;
+            diagnosticModal?.show();
 
-        diagTitle.textContent = `Diagnóstico de Conexión — ${name}`;
-        diagBody.innerHTML = `
-            <div class="text-center py-4">
-                <div class="spinner-border text-primary mb-3" role="status"></div>
-                <div class="fw-bold">Comprobando conectividad remota...</div>
-                <div class="text-secondary small">Verificando red, autenticación y permisos paso a paso.</div>
-            </div>
-        `;
-        diagnosticModal?.show();
-
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-        })
-            .then((r) => r.json())
-            .then((data) => {
-                diagBody.innerHTML = renderDiagnosticHtml(data);
-            })
-            .catch(() => {
-                diagBody.innerHTML = `<div class="alert alert-danger">Error de comunicación al ejecutar el diagnóstico.</div>`;
-            });
-    });
-
-    // -------------------------------------------------------------------------
-    // Manual Backup Execution (from table row)
-    // -------------------------------------------------------------------------
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-run-project');
-        if (!btn) return;
-
-        const url = btn.dataset.url;
-        const name = btn.dataset.name;
-
-        Swal.fire({
-            title: '¿Ejecutar respaldo manual ahora?',
-            html: `Se conectará vía SSH a <strong>${escapeHtml(name)}</strong>, generará el respaldo de la base de datos y lo subirá a Google Drive.`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, ejecutar respaldo',
-            cancelButtonText: 'Cancelar',
-            confirmButtonColor: '#2fb344',
-            cancelButtonColor: '#d63939',
-            reverseButtons: true,
-        }).then((result) => {
-            if (!result.isConfirmed) return;
-
-            Swal.fire({
-                title: 'Ejecutando respaldo...',
-                html: 'Realizando volcado remoto vía SSH y subiendo a Google Drive.<br><small class="text-secondary">Por favor, no cierre esta ventana.</small>',
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                didOpen: () => Swal.showLoading(),
-            });
-
-            fetch(url, {
+            fetch(testBtn.dataset.url, {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -641,62 +618,228 @@ document.addEventListener('DOMContentLoaded', function () {
                     'X-CSRF-TOKEN': csrfToken,
                 },
             })
-                .then(async (r) => ({ ok: r.ok, data: await r.json() }))
-                .then(({ ok, data }) => {
-                    const exec = data.execution || {};
-                    if (ok && data.success) {
-                        const driveBtn = exec.drive_web_view_link
-                            ? `<div class="mt-2"><a href="${escapeHtml(exec.drive_web_view_link)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success"><i class="ti ti-brand-google-drive me-1"></i>Ver archivo en Google Drive</a></div>`
-                            : '';
-                        Swal.fire({
-                            icon: 'success',
-                            title: '¡Respaldo Completado!',
-                            html: `
-                                <p class="mb-1">${escapeHtml(data.message)}</p>
-                                <div class="small text-secondary">Duración: ${escapeHtml(exec.duration_seconds ?? 0)} segundo(s)</div>
-                                ${driveBtn}
-                            `,
-                            confirmButtonText: 'Aceptar',
-                            confirmButtonColor: '#2fb344',
-                        }).then(() => window.location.reload());
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error en el Respaldo',
-                            html: `
-                                <div class="text-start small">
-                                    <p class="text-danger fw-bold mb-2">${escapeHtml(data.message || 'El respaldo falló.')}</p>
-                                    ${exec.output_log ? `<pre class="diagnostic-trace mb-0">${escapeHtml(exec.output_log)}</pre>` : ''}
-                                </div>
-                            `,
-                            width: '44rem',
-                            confirmButtonText: 'Cerrar',
-                            confirmButtonColor: '#2fb344',
-                        }).then(() => window.location.reload());
+                .then(safeJsonResponse)
+                .then(({ status, data }) => {
+                    if (handleAuthOrCsrfError(status)) return;
+                    diagBody.innerHTML = renderDiagnosticHtml(data);
+                    if (connEl) {
+                        connEl.innerHTML = renderConnectionBadge(
+                            data.success ? 'ok' : 'error',
+                            data.success ? 'Verificada hace un momento' : (data.summary || 'Error de conexión')
+                        );
                     }
                 })
                 .catch(() => {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error de conexión',
-                        text: 'La solicitud excedió el tiempo de espera o falló la comunicación con el servidor.',
-                        confirmButtonColor: '#2fb344',
-                    });
+                    diagBody.innerHTML = `<div class="alert alert-danger">Error de comunicación al ejecutar el diagnóstico.</div>`;
+                    if (connEl) {
+                        connEl.innerHTML = renderConnectionBadge('error', 'Error de comunicación');
+                    }
                 });
-        });
+            return;
+        }
+
+        const runBtn = e.target.closest('.btn-run-project');
+        if (runBtn) {
+            const row = runBtn.closest('tr');
+            const execEl = row?.querySelector('.last-execution-container');
+            const url = runBtn.dataset.url;
+            const name = runBtn.dataset.name;
+
+            Swal.fire({
+                title: '¿Ejecutar respaldo manual ahora?',
+                html: `Se conectará vía SSH a <strong>${escapeHtml(name)}</strong>, generará el respaldo de la base de datos y lo entregará según los destinos configurados (Google Drive y/o Correo).`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, ejecutar respaldo',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#2fb344',
+                cancelButtonColor: '#d63939',
+                reverseButtons: true,
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                if (execEl) {
+                    execEl.innerHTML = renderLatestExecution({ status: 'running' });
+                }
+
+                Swal.fire({
+                    title: 'Ejecutando respaldo...',
+                    html: 'Realizando volcado remoto vía SSH y procesando entrega.<br><small class="text-secondary">Por favor, no cierre esta ventana.</small>',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => Swal.showLoading(),
+                });
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                })
+                    .then(safeJsonResponse)
+                    .then(({ ok, status, data }) => {
+                        if (handleAuthOrCsrfError(status)) return;
+                        const exec = data.execution || {};
+                        if (execEl && exec.status) {
+                            execEl.innerHTML = renderLatestExecution(exec);
+                        }
+                        pollProjectStatuses();
+
+                        if (ok && data.success) {
+                            const driveBtn = exec.drive_web_view_link
+                                ? `<div class="mt-2"><a href="${escapeHtml(exec.drive_web_view_link)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success"><i class="ti ti-brand-google-drive me-1"></i>Ver archivo en Google Drive</a></div>`
+                                : '';
+                            const emailNote = exec.email_sent
+                                ? `<div class="small text-primary mt-1"><i class="ti ti-mail-check me-1"></i>Enviado por correo a: ${escapeHtml(exec.email_recipients)}</div>`
+                                : (exec.email_error ? `<div class="small text-warning mt-1"><i class="ti ti-mail-x me-1"></i>Aviso correo: ${escapeHtml(exec.email_error)}</div>` : '');
+                            Swal.fire({
+                                icon: 'success',
+                                title: '¡Respaldo Completado!',
+                                html: `
+                                    <p class="mb-1">${escapeHtml(data.message)}</p>
+                                    <div class="small text-secondary">Duración: ${escapeHtml(exec.duration_seconds ?? 0)} segundo(s)</div>
+                                    ${emailNote}
+                                    ${driveBtn}
+                                `,
+                                confirmButtonText: 'Aceptar',
+                                confirmButtonColor: '#2fb344',
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error en el Respaldo',
+                                html: `
+                                    <div class="text-start small">
+                                        <p class="text-danger fw-bold mb-2">${escapeHtml(data.message || 'El respaldo falló.')}</p>
+                                        ${exec.output_log ? `<pre class="diagnostic-trace mb-0">${escapeHtml(exec.output_log)}</pre>` : ''}
+                                    </div>
+                                `,
+                                width: '44rem',
+                                confirmButtonText: 'Cerrar',
+                                confirmButtonColor: '#2fb344',
+                            });
+                        }
+                    })
+                    .catch(() => {
+                        pollProjectStatuses();
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error de conexión',
+                            text: 'La solicitud excedió el tiempo de espera o falló la comunicación con el servidor.',
+                            confirmButtonColor: '#2fb344',
+                        });
+                    });
+            });
+            return;
+        }
+
+        const viewExecBtn = e.target.closest('.btn-view-execution');
+        if (viewExecBtn) {
+            const body = document.getElementById('modal-execution-log-body');
+            const title = document.getElementById('modal-execution-log-title');
+            body.innerHTML = `<div class="text-center py-4"><span class="spinner-border text-primary"></span></div>`;
+            executionModal?.show();
+
+            fetch(viewExecBtn.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                .then(safeJsonResponse)
+                .then(({ status, data: ex }) => {
+                    if (handleAuthOrCsrfError(status)) return;
+                    title.textContent = `Ejecución #${ex.id} — ${ex.project_name}`;
+                    body.innerHTML = `
+                        <div class="row g-2 mb-3 small">
+                            <div class="col-md-4"><strong>Estado:</strong> <span class="badge ${escapeHtml(ex.status_badge?.class)}">${escapeHtml(ex.status_badge?.label)}</span></div>
+                            <div class="col-md-4"><strong>Origen:</strong> ${ex.trigger_type === 'scheduled' ? 'Automático' : 'Manual'} (${escapeHtml(ex.triggered_by)})</div>
+                            <div class="col-md-4"><strong>Duración:</strong> ${escapeHtml(ex.duration_seconds ?? 0)} seg.</div>
+                            <div class="col-md-6"><strong>Archivo:</strong> <span class="font-monospace">${escapeHtml(ex.file_name || '—')}</span> (${escapeHtml(ex.formatted_size)})</div>
+                            <div class="col-md-6"><strong>Inicio / Fin:</strong> ${escapeHtml(ex.started_at || '—')} → ${escapeHtml(ex.finished_at || '—')}</div>
+                        </div>
+                        ${ex.drive_web_view_link ? `
+                            <div class="mb-3 d-flex flex-wrap gap-2">
+                                <a href="${escapeHtml(ex.drive_web_view_link)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success fw-bold">
+                                    <i class="ti ti-brand-google-drive me-1"></i> Abrir Respaldo en Google Drive
+                                </a>
+                                ${ex.has_local_copy ? `<a href="${escapeHtml(ex.download_url)}" class="btn btn-sm btn-outline-primary"><i class="ti ti-download me-1"></i> Descargar Copia Local</a>` : ''}
+                            </div>
+                        ` : ''}
+                        ${ex.email_sent ? `
+                            <div class="alert alert-info py-2 px-3 small mb-3">
+                                <i class="ti ti-mail-check me-1"></i><strong>Correo enviado a:</strong> ${escapeHtml(ex.email_recipients || '')}
+                            </div>
+                        ` : (ex.email_error ? `
+                            <div class="alert alert-warning py-2 px-3 small mb-3">
+                                <i class="ti ti-mail-x me-1"></i><strong>Error en envío de correo:</strong> ${escapeHtml(ex.email_error)}
+                            </div>
+                        ` : '')}
+                        ${ex.error_message ? `
+                            <div class="alert alert-danger small mb-3">
+                                <strong><i class="ti ti-alert-triangle me-1"></i>Error:</strong> ${escapeHtml(ex.error_message)}
+                            </div>
+                        ` : ''}
+                        <div class="fw-bold small mb-1">Registro paso a paso:</div>
+                        <div class="diagnostic-trace">${escapeHtml(ex.output_log || 'Sin registros disponibles.')}</div>
+                    `;
+                })
+                .catch(() => {
+                    body.innerHTML = `<div class="alert alert-danger">No se pudo cargar el log de ejecución.</div>`;
+                });
+            return;
+        }
+
+        const delBtn = e.target.closest('.btn-delete-item');
+        if (delBtn) {
+            const url = delBtn.dataset.url;
+            const name = delBtn.dataset.name;
+            const entity = delBtn.dataset.entity || 'este registro';
+
+            Swal.fire({
+                title: '¿Está seguro?',
+                text: `Desea eliminar ${entity} "${name}". Esta acción no se puede deshacer.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#2fb344',
+                cancelButtonColor: '#d63939',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true,
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                fetch(url, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                })
+                    .then(safeJsonResponse)
+                    .then(({ status, data }) => {
+                        if (handleAuthOrCsrfError(status)) return;
+                        Swal.fire({
+                            icon: 'success',
+                            title: '¡Eliminado!',
+                            text: data.message || 'Registro eliminado correctamente.',
+                            timer: 1600,
+                            showConfirmButton: false,
+                        }).then(() => window.location.reload());
+                    })
+                    .catch(() => {
+                        Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar el registro.', confirmButtonColor: '#2fb344' });
+                    });
+            });
+        }
     });
 
-    // -------------------------------------------------------------------------
-    // Toggle Schedule Switch (quick enable/disable)
-    // -------------------------------------------------------------------------
+    // Toggle Schedule Switch
     document.addEventListener('change', function (e) {
         const sw = e.target.closest('.toggle-schedule-switch');
         if (!sw) return;
-        const url = sw.dataset.url;
         const row = sw.closest('tr');
-
         sw.disabled = true;
-        fetch(url, {
+
+        fetch(sw.dataset.url, {
             method: 'POST',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest',
@@ -704,8 +847,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 'X-CSRF-TOKEN': csrfToken,
             },
         })
-            .then((r) => r.json())
-            .then((data) => {
+            .then(safeJsonResponse)
+            .then(({ status, data }) => {
+                if (handleAuthOrCsrfError(status)) return;
                 if (data.success) {
                     const summaryEl = row?.querySelector('.schedule-summary-text');
                     const nextEl = row?.querySelector('.next-run-text');
@@ -734,381 +878,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     });
 
-    // -------------------------------------------------------------------------
-    // Drive Account Modal (Create & Edit)
-    // -------------------------------------------------------------------------
-    const driveForm = document.getElementById('drive-form');
-    const driveTitle = document.getElementById('modal-drive-title');
-    const driveAlert = document.getElementById('drive-alert-error');
-    const driveErrorList = document.getElementById('drive-error-list');
-    const btnSaveDrive = document.getElementById('btn-save-drive');
-
-    function resetDriveModalForCreate() {
-        if (!driveForm) return;
-        driveForm.reset();
-        driveForm.action = routes.storeDrive;
-        driveForm.querySelector('input[name="_method"]')?.remove();
-        driveTitle.textContent = 'Agregar Cuenta de Google Drive';
-        driveAlert.classList.add('d-none');
-
-        document.getElementById('drive-client-id-label')?.classList.add('required');
-        document.getElementById('drive-client-secret-label')?.classList.add('required');
-        document.getElementById('drive-client-id-hint')?.classList.add('d-none');
-        document.getElementById('drive-client-secret-hint')?.classList.add('d-none');
-
-        driveModal?.show();
-    }
-
-    document.getElementById('btn-open-new-drive')?.addEventListener('click', resetDriveModalForCreate);
-    document.getElementById('btn-open-new-drive-tab')?.addEventListener('click', resetDriveModalForCreate);
-    document.getElementById('btn-open-new-drive-empty')?.addEventListener('click', resetDriveModalForCreate);
-
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-edit-drive');
-        if (!btn || !driveForm) return;
-
-        driveAlert.classList.add('d-none');
-        fetch(btn.dataset.editUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-            .then((r) => r.json())
-            .then(({ account }) => {
-                driveForm.reset();
-                driveForm.action = btn.dataset.updateUrl;
-                let methodInput = driveForm.querySelector('input[name="_method"]');
-                if (!methodInput) {
-                    methodInput = document.createElement('input');
-                    methodInput.type = 'hidden';
-                    methodInput.name = '_method';
-                    driveForm.appendChild(methodInput);
-                }
-                methodInput.value = 'PUT';
-
-                driveTitle.textContent = `Editar Cuenta Drive: ${account.name}`;
-                document.getElementById('drive-name').value = account.name || '';
-                document.getElementById('drive-default-folder-id').value = account.default_folder_id || '';
-                document.getElementById('drive-default-folder-name').value = account.default_folder_name || '';
-
-                document.getElementById('drive-client-id-label')?.classList.remove('required');
-                document.getElementById('drive-client-secret-label')?.classList.remove('required');
-                document.getElementById('drive-client-id-hint')?.classList.remove('d-none');
-                document.getElementById('drive-client-secret-hint')?.classList.remove('d-none');
-
-                driveModal?.show();
-            });
-    });
-
-    driveForm?.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const originalBtnHtml = btnSaveDrive.innerHTML;
-        btnSaveDrive.disabled = true;
-        btnSaveDrive.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
-        driveAlert.classList.add('d-none');
-        driveErrorList.innerHTML = '';
-
-        const formData = new FormData(driveForm);
-        fetch(driveForm.action, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-        })
-            .then(safeJsonResponse)
-            .then(({ ok, status, data }) => {
-                if (handleAuthOrCsrfError(status)) return;
-
-                if (ok && data.success) {
-                    driveModal?.hide();
-                    if (data.connect_url) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Cuenta Guardada',
-                            text: '¿Desea conectar y autorizar esta cuenta con Google Drive ahora mismo?',
-                            showCancelButton: true,
-                            confirmButtonText: 'Sí, conectar con Google',
-                            cancelButtonText: 'Más tarde',
-                            confirmButtonColor: '#2fb344',
-                            cancelButtonColor: '#d63939',
-                            reverseButtons: true,
-                        }).then((res) => {
-                            if (res.isConfirmed) {
-                                window.open(data.connect_url, '_blank');
-                            }
-                            window.location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'success',
-                            title: '¡Actualizado!',
-                            text: data.message,
-                            timer: 1600,
-                            showConfirmButton: false,
-                        }).then(() => {
-                            window.location.reload();
-                        });
-                    }
-                    return;
-                }
-
-                if (data.errors) {
-                    driveAlert.classList.remove('d-none');
-                    Object.values(data.errors).forEach((errs) => {
-                        const li = document.createElement('li');
-                        li.textContent = errs[0];
-                        driveErrorList.appendChild(li);
-                    });
-                    driveAlert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: `No se pudo guardar (${status})`,
-                        text: data.message || 'Ocurrió un error al guardar la cuenta de Google Drive.',
-                        confirmButtonColor: '#2fb344',
-                    });
-                }
-            })
-            .catch(() => {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error de conexión',
-                    text: 'No se pudo comunicar con el servidor para guardar la cuenta.',
-                    confirmButtonColor: '#2fb344',
-                });
-            })
-            .finally(() => {
-                btnSaveDrive.disabled = false;
-                btnSaveDrive.innerHTML = originalBtnHtml;
-            });
-    });
-
-    // -------------------------------------------------------------------------
-    // Google Drive Folder Picker Modal
-    // -------------------------------------------------------------------------
-    let activeDriveAccountId = null;
-    let currentFolderParentId = null;
-    let folderPickerMode = 'project'; // 'project' | 'browse'
-
-    function loadDriveFolders(accountId, parentId = null, search = '') {
-        const listEl = document.getElementById('drive-folders-list');
-        const breadcrumbEl = document.getElementById('drive-folder-breadcrumb');
-        const rootBtn = document.getElementById('btn-drive-folder-root');
-
-        currentFolderParentId = parentId;
-        rootBtn?.classList.toggle('d-none', !parentId && !search);
-
-        listEl.innerHTML = `<div class="list-group-item text-center py-4"><span class="spinner-border spinner-border-sm me-2"></span>Cargando carpetas de Google Drive...</div>`;
-
-        const baseUrl = routes.driveFoldersTemplate.replace('__ID__', accountId);
-        const params = new URLSearchParams();
-        if (parentId) params.set('parent_id', parentId);
-        if (search) params.set('search', search);
-
-        fetch(`${baseUrl}?${params.toString()}`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-        })
-            .then((r) => r.json())
-            .then((data) => {
-                if (!data.success) {
-                    listEl.innerHTML = `<div class="alert alert-danger m-0">${escapeHtml(data.message || 'No se pudieron cargar las carpetas.')}</div>`;
-                    return;
-                }
-
-                if (!parentId && !search) {
-                    breadcrumbEl.innerHTML = 'Ubicación: <strong>Raíz de Mi Unidad</strong>';
-                }
-
-                const folders = data.folders || [];
-                if (folders.length === 0) {
-                    listEl.innerHTML = `<div class="list-group-item text-center text-secondary py-4">No se encontraron subcarpetas aquí. Puede crear una nueva carpeta arriba.</div>`;
-                    return;
-                }
-
-                listEl.innerHTML = folders.map((f) => `
-                    <div class="list-group-item d-flex align-items-center justify-content-between gap-2">
-                        <button type="button" class="btn btn-link text-start text-decoration-none p-0 flex-fill btn-enter-drive-folder" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}">
-                            <i class="ti ti-folder text-warning me-2 fs-3 align-middle"></i>
-                            <span class="fw-medium text-dark">${escapeHtml(f.name)}</span>
-                            <span class="text-secondary small font-monospace ms-2">${escapeHtml(f.id)}</span>
-                        </button>
-                        ${folderPickerMode === 'project'
-                            ? `<button type="button" class="btn btn-sm btn-success fw-bold btn-select-drive-folder" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-check me-1"></i> Seleccionar</button>`
-                            : `<button type="button" class="btn btn-sm btn-outline-primary btn-copy-folder-id" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}"><i class="ti ti-copy me-1"></i> Copiar ID</button>`
-                        }
-                    </div>
-                `).join('');
-            })
-            .catch(() => {
-                listEl.innerHTML = `<div class="alert alert-danger m-0">Error al consultar carpetas en Google Drive.</div>`;
-            });
-    }
-
-    document.getElementById('btn-pick-project-drive-folder')?.addEventListener('click', function () {
-        const accountId = document.getElementById('proj-drive-account')?.value;
-        if (!accountId) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Seleccione una cuenta Drive',
-                text: 'Primero elija una cuenta de Google Drive conectada para explorar sus carpetas.',
-                confirmButtonColor: '#2fb344',
-            });
-            return;
-        }
-        folderPickerMode = 'project';
-        activeDriveAccountId = accountId;
-        document.getElementById('modal-drive-folders-title').innerHTML = '<i class="ti ti-folder-search text-primary me-1"></i> Seleccionar Carpeta en Google Drive';
-        document.getElementById('drive-folder-search').value = '';
-        foldersModal?.show();
-        loadDriveFolders(accountId);
-    });
-
-    document.addEventListener('click', function (e) {
-        const browseBtn = e.target.closest('.btn-browse-drive-folders');
-        if (browseBtn) {
-            folderPickerMode = 'browse';
-            activeDriveAccountId = browseBtn.dataset.accountId;
-            document.getElementById('modal-drive-folders-title').innerHTML =
-                `<i class="ti ti-folder-search text-primary me-1"></i> Carpetas — ${escapeHtml(browseBtn.dataset.accountName)}`;
-            document.getElementById('drive-folder-search').value = '';
-            foldersModal?.show();
-            loadDriveFolders(activeDriveAccountId);
-            return;
-        }
-
-        const copyIdBtn = e.target.closest('.btn-copy-folder-id');
-        if (copyIdBtn) {
-            navigator.clipboard?.writeText(copyIdBtn.dataset.id).then(() => {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'ID de carpeta copiado',
-                    text: `${copyIdBtn.dataset.name} (${copyIdBtn.dataset.id})`,
-                    timer: 1500,
-                    showConfirmButton: false,
-                });
-            });
-        }
-    });
-
-    document.getElementById('btn-search-drive-folders')?.addEventListener('click', function () {
-        if (!activeDriveAccountId) return;
-        const q = document.getElementById('drive-folder-search')?.value.trim() || '';
-        document.getElementById('drive-folder-breadcrumb').innerHTML = q
-            ? `Resultados para: <strong>${escapeHtml(q)}</strong>`
-            : 'Ubicación: <strong>Raíz de Mi Unidad</strong>';
-        loadDriveFolders(activeDriveAccountId, null, q);
-    });
-
-    document.getElementById('btn-drive-folder-root')?.addEventListener('click', function () {
-        if (!activeDriveAccountId) return;
-        document.getElementById('drive-folder-search').value = '';
-        loadDriveFolders(activeDriveAccountId, null, '');
-    });
-
-    document.getElementById('btn-create-drive-folder')?.addEventListener('click', function () {
-        if (!activeDriveAccountId) return;
-        const input = document.getElementById('drive-new-folder-name');
-        const name = input?.value.trim() || '';
-        if (!name) {
-            Swal.fire({ icon: 'warning', title: 'Nombre requerido', text: 'Escriba el nombre de la nueva carpeta.', confirmButtonColor: '#2fb344' });
-            return;
-        }
-
-        const btn = this;
-        btn.disabled = true;
-        const url = routes.driveCreateFolderTemplate.replace('__ID__', activeDriveAccountId);
-
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            body: JSON.stringify({ name, parent_id: currentFolderParentId }),
-        })
-            .then((r) => r.json())
-            .then((data) => {
-                if (data.success && data.folder) {
-                    input.value = '';
-                    loadDriveFolders(activeDriveAccountId, currentFolderParentId);
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'No se pudo crear la carpeta.', confirmButtonColor: '#2fb344' });
-                }
-            })
-            .finally(() => {
-                btn.disabled = false;
-            });
-    });
-
-    document.addEventListener('click', function (e) {
-        const enterBtn = e.target.closest('.btn-enter-drive-folder');
-        if (enterBtn && activeDriveAccountId) {
-            document.getElementById('drive-folder-breadcrumb').innerHTML =
-                `Carpeta actual: <strong>${escapeHtml(enterBtn.dataset.name)}</strong>`;
-            loadDriveFolders(activeDriveAccountId, enterBtn.dataset.id);
-            return;
-        }
-
-        const selectBtn = e.target.closest('.btn-select-drive-folder');
-        if (selectBtn) {
-            document.getElementById('proj-drive-folder-id').value = selectBtn.dataset.id;
-            document.getElementById('proj-drive-folder-name').value = selectBtn.dataset.name;
-            document.getElementById('proj-drive-folder-label-hint').textContent =
-                `Carpeta seleccionada: ${selectBtn.dataset.name}`;
-            foldersModal?.hide();
-        }
-    });
-
-    // -------------------------------------------------------------------------
-    // Execution Log Detail Modal
-    // -------------------------------------------------------------------------
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-view-execution');
-        if (!btn) return;
-
-        const body = document.getElementById('modal-execution-log-body');
-        const title = document.getElementById('modal-execution-log-title');
-        body.innerHTML = `<div class="text-center py-4"><span class="spinner-border text-primary"></span></div>`;
-        executionModal?.show();
-
-        fetch(btn.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-            .then((r) => r.json())
-            .then((ex) => {
-                title.textContent = `Ejecución #${ex.id} — ${ex.project_name}`;
-                body.innerHTML = `
-                    <div class="row g-2 mb-3 small">
-                        <div class="col-md-4"><strong>Estado:</strong> <span class="badge ${escapeHtml(ex.status_badge?.class)}">${escapeHtml(ex.status_badge?.label)}</span></div>
-                        <div class="col-md-4"><strong>Origen:</strong> ${ex.trigger_type === 'scheduled' ? 'Automático' : 'Manual'} (${escapeHtml(ex.triggered_by)})</div>
-                        <div class="col-md-4"><strong>Duración:</strong> ${escapeHtml(ex.duration_seconds ?? 0)} seg.</div>
-                        <div class="col-md-6"><strong>Archivo:</strong> <span class="font-monospace">${escapeHtml(ex.file_name || '—')}</span> (${escapeHtml(ex.formatted_size)})</div>
-                        <div class="col-md-6"><strong>Inicio / Fin:</strong> ${escapeHtml(ex.started_at || '—')} → ${escapeHtml(ex.finished_at || '—')}</div>
-                    </div>
-                    ${ex.drive_web_view_link ? `
-                        <div class="mb-3 d-flex flex-wrap gap-2">
-                            <a href="${escapeHtml(ex.drive_web_view_link)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success fw-bold">
-                                <i class="ti ti-brand-google-drive me-1"></i> Abrir Respaldo en Google Drive
-                            </a>
-                            ${ex.has_local_copy ? `<a href="${escapeHtml(ex.download_url)}" class="btn btn-sm btn-outline-primary"><i class="ti ti-download me-1"></i> Descargar Copia Local</a>` : ''}
-                        </div>
-                    ` : ''}
-                    ${ex.error_message ? `
-                        <div class="alert alert-danger small mb-3">
-                            <strong><i class="ti ti-alert-triangle me-1"></i>Error:</strong> ${escapeHtml(ex.error_message)}
-                        </div>
-                    ` : ''}
-                    <div class="fw-bold small mb-1">Registro paso a paso:</div>
-                    <div class="diagnostic-trace">${escapeHtml(ex.output_log || 'Sin registros disponibles.')}</div>
-                `;
-            })
-            .catch(() => {
-                body.innerHTML = `<div class="alert alert-danger">No se pudo cargar el log de ejecución.</div>`;
-            });
-    });
-
-    // -------------------------------------------------------------------------
-    // Run Scheduler Tick Now (Programación tab)
-    // -------------------------------------------------------------------------
+    // Run Scheduler Tick Now
     document.getElementById('btn-run-scheduler-tick')?.addEventListener('click', function () {
         const btn = this;
         const original = btn.innerHTML;
@@ -1123,8 +893,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 'X-CSRF-TOKEN': csrfToken,
             },
         })
-            .then((r) => r.json())
-            .then((data) => {
+            .then(safeJsonResponse)
+            .then(({ status, data }) => {
+                if (handleAuthOrCsrfError(status)) return;
                 Swal.fire({
                     icon: data.success ? 'success' : 'warning',
                     title: data.success ? 'Planificador Evaluado' : 'Evaluación con Errores',
@@ -1139,53 +910,5 @@ document.addEventListener('DOMContentLoaded', function () {
                 btn.disabled = false;
                 btn.innerHTML = original;
             });
-    });
-
-    // -------------------------------------------------------------------------
-    // Generic SweetAlert2 Delete Handler (Projects, Drive Accounts, Executions)
-    // -------------------------------------------------------------------------
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.btn-delete-item');
-        if (!btn) return;
-
-        const url = btn.dataset.url;
-        const name = btn.dataset.name;
-        const entity = btn.dataset.entity || 'este registro';
-
-        Swal.fire({
-            title: '¿Está seguro?',
-            text: `Desea eliminar ${entity} "${name}". Esta acción no se puede deshacer.`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#2fb344',
-            cancelButtonColor: '#d63939',
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar',
-            reverseButtons: true,
-        }).then((result) => {
-            if (!result.isConfirmed) return;
-
-            fetch(url, {
-                method: 'DELETE',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-            })
-                .then((r) => r.json())
-                .then((data) => {
-                    Swal.fire({
-                        icon: 'success',
-                        title: '¡Eliminado!',
-                        text: data.message || 'Registro eliminado correctamente.',
-                        timer: 1600,
-                        showConfirmButton: false,
-                    }).then(() => window.location.reload());
-                })
-                .catch(() => {
-                    Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar el registro.', confirmButtonColor: '#2fb344' });
-                });
-        });
     });
 });

@@ -1,0 +1,278 @@
+/* ==========================================================================
+   MÓDULO DE NOTIFICACIONES ESTILO NOTIFICATION CENTER + CAMPANA HEADER
+   ========================================================================== */
+
+.page-body:has(.ios-notif-stage) > .container-fluid,
+.page-body:has(.ios-notif-stage) > .container-xl {
+    max-width: 100% !important;
+}
+
+.ios-notif-stage {
+    background-color: #ffffff;
+    border-radius: 16px;
+    padding: 24px 28px;
+    width: 100%;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e2e8f0;
+    min-height: calc(100vh - 160px);
+    display: flex;
+    flex-direction: column;
+}
+
+.ios-notif-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4.5rem 1rem;
+    color: #64748b;
+}
+
+/* Franja de tipos de notificaciones y filtros (#E8F2FC) */
+.ios-notif-filter-strip {
+    background-color: #E8F2FC;
+    border: 1px solid #cce0f5;
+    border-radius: 14px;
+    padding: 8px 14px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 2px 8px rgba(0, 84, 166, 0.05);
+}
+
+.ios-filter-pill {
+    color: #1e3a5f;
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 9px;
+    text-decoration: none;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.ios-filter-pill:hover {
+    color: #0b2545;
+    background-color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.ios-filter-pill.active {
+    color: #ffffff;
+    background-color: #206bc4;
+    box-shadow: 0 2px 8px rgba(32, 107, 196, 0.35);
+}
+
+.ios-filter-pill.is-reset {
+    color: #d63939;
+}
+
+.ios-filter-pill.is-reset:hover {
+    color: #b91c1c;
+    background-color: #fee2e2;
+}
+
+/* Listado compacto de notificaciones */
+.notif-compact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notif-compact-item {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.16s ease-in-out;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    min-height: 56px;
+}
+
+.notif-compact-item:hover {
+    background-color: #f8fafc;
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
+}
+
+.notif-compact-item.is-unread {
+    background-color: #ffffff;
+    border-left: 4.5px solid #206bc4;
+    box-shadow: 0 2px 8px rgba(32, 107, 196, 0.08);
+}
+
+.notif-compact-item.is-read {
+    background-color: #fbfcfd;
+    border-left: 4.5px solid transparent;
+    opacity: 0.88;
+}
+
+.notif-compact-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 18px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.notif-compact-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.notif-compact-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.77rem;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+.notif-compact-title {
+    font-size: 0.89rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+    margin-right: 6px;
+}
+
+.notif-compact-item.is-read .notif-compact-title {
+    font-weight: 600;
+    color: #334155;
+}
+
+.notif-compact-msg {
+    font-size: 0.82rem;
+    color: #475569;
+    line-height: 1.25;
+    display: inline;
+}
+
+.notif-compact-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.notif-log-pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.76rem;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+/* Campana del Header y Dropdown */
+.app-notifications-container .app-notifications-dropdown {
+    top: 100% !important;
+    bottom: auto !important;
+    right: 0 !important;
+    left: auto !important;
+    margin-top: 8px !important;
+    transform: none !important;
+    width: 340px;
+    max-width: 92vw;
+    z-index: 1055;
+    border-radius: 10px;
+    overflow: hidden;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+.notif-dropdown-card {
+    cursor: pointer;
+    padding: 8px 11px;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.notif-dropdown-card:hover {
+    background-color: #f1f5f9 !important;
+}
+
+.notif-dropdown-card.is-unread-item {
+    background-color: #f8fbff !important;
+}
+
+.notif-dropdown-card.is-unread-item:hover {
+    background-color: #eaf3fe !important;
+}
+
+.mark-single-read-btn {
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.mark-single-read-btn:hover {
+    transform: scale(1.15);
+    background-color: #dcfce7 !important;
+    color: #16a34a !important;
+}
+
+.app-notifications-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.app-notifications-list::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.15);
+    border-radius: 4px;
+}
+
+/* Animación de campanita titilando en rojo cuando hay no leídas */
+@keyframes bellTitilarRojo {
+    0%, 100% {
+        color: #d63939 !important;
+        transform: rotate(0deg) scale(1);
+        filter: drop-shadow(0 0 2px rgba(214, 57, 57, 0.4));
+    }
+    15% {
+        color: #ff0000 !important;
+        transform: rotate(-14deg) scale(1.18);
+        filter: drop-shadow(0 0 8px rgba(255, 0, 0, 0.85));
+    }
+    30% {
+        color: #d63939 !important;
+        transform: rotate(14deg) scale(1.18);
+        filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.9));
+    }
+    45% {
+        color: #ff0000 !important;
+        transform: rotate(-8deg) scale(1.1);
+        filter: drop-shadow(0 0 6px rgba(255, 0, 0, 0.8));
+    }
+    60% {
+        color: #d63939 !important;
+        transform: rotate(8deg) scale(1.1);
+    }
+    75% {
+        color: #ff0000 !important;
+        transform: rotate(0deg) scale(1.04);
+    }
+}
+
+.bell-titilar-rojo {
+    color: #d63939 !important;
+    animation: bellTitilarRojo 1.3s infinite ease-in-out !important;
+    display: inline-block !important;
+    transform-origin: top center !important;
+}

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Backups\StoreDriveAccountRequest;
 use App\Http\Requests\Backups\UpdateDriveAccountRequest;
 use App\Models\DriveAccount;
+use App\Services\BackupNotificationService;
 use App\Services\Backups\GoogleDriveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +33,91 @@ class DriveAccountController extends Controller
         $oauthRedirectUri = $this->resolveOAuthRedirectUri();
 
         return view('backups.drive.index', compact('driveAccounts', 'stats', 'oauthRedirectUri'));
+    }
+
+    /**
+     * Dynamic JSON listing endpoint (search, status filter, sort, pagination, live KPIs).
+     */
+    public function data(Request $request): JsonResponse
+    {
+        $query = DriveAccount::withCount('projects');
+
+        if ($request->filled('search')) {
+            $term = trim((string) $request->get('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('google_email', 'like', "%{$term}%")
+                    ->orWhere('default_folder_id', 'like', "%{$term}%")
+                    ->orWhere('default_folder_name', 'like', "%{$term}%");
+            });
+        }
+
+        $status = (string) $request->get('status', 'all');
+        if (in_array($status, ['activo', 'pendiente', 'error', 'inactivo'], true)) {
+            $query->where('status', $status);
+        }
+
+        $allowedSorts = ['name', 'default_folder_name', 'projects_count', 'status', 'created_at'];
+        $sortBy = (string) $request->get('sort_by', 'created_at');
+        if (!in_array($sortBy, $allowedSorts, true)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = strtolower((string) $request->get('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $query->orderBy($sortBy, $sortDir);
+
+        $perPage = (int) $request->get('per_page', 10);
+        if (!in_array($perPage, [5, 10, 25, 50], true)) {
+            $perPage = 10;
+        }
+
+        $paginator = $query->paginate($perPage);
+
+        $allAccounts = DriveAccount::withCount('projects')->get();
+        $stats = [
+            'total' => $allAccounts->count(),
+            'active' => $allAccounts->where('status', 'activo')->count(),
+            'pending_or_error' => $allAccounts->whereIn('status', ['pendiente', 'error'])->count(),
+            'linked_projects' => (int) $allAccounts->sum('projects_count'),
+        ];
+
+        $items = $paginator->getCollection()->map(function (DriveAccount $account) {
+            return [
+                'id' => $account->id,
+                'name' => $account->name,
+                'google_email' => $account->google_email,
+                'masked_client_id' => $account->masked_client_id,
+                'default_folder_id' => $account->default_folder_id,
+                'default_folder_name' => $account->default_folder_name,
+                'projects_count' => (int) $account->projects_count,
+                'status' => $account->status,
+                'status_badge' => $account->status_badge,
+                'is_authorized' => $account->isAuthorized(),
+                'last_test_status' => $account->last_test_status,
+                'last_test_message' => $account->last_test_message,
+                'last_tested_human' => $account->last_tested_at?->diffForHumans(),
+                'urls' => [
+                    'connect' => route('respaldos.drive.connect', $account),
+                    'test' => route('respaldos.drive.test', $account),
+                    'edit' => route('respaldos.drive.edit', $account),
+                    'update' => route('respaldos.drive.update', $account),
+                    'destroy' => route('respaldos.drive.destroy', $account),
+                ],
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'stats' => $stats,
+            'data' => $items,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem() ?? 0,
+                'to' => $paginator->lastItem() ?? 0,
+            ],
+        ]);
     }
 
     public function store(StoreDriveAccountRequest $request): JsonResponse|RedirectResponse
@@ -217,11 +303,13 @@ class DriveAccountController extends Controller
         try {
             $result = $this->driveService->exchangeCodeForTokens($account, $code, $redirectUri);
             $emailLabel = $result['google_email'] ? " ({$result['google_email']})" : '';
+            $msg = "La cuenta «{$account->name}»{$emailLabel} fue autorizada correctamente.";
+            BackupNotificationService::notificarEventoDrive($account->fresh(), true, $msg);
 
             return view('backups.drive.oauth-result', [
                 'success' => true,
                 'title' => '¡Google Drive Conectado!',
-                'message' => "La cuenta «{$account->name}»{$emailLabel} fue autorizada correctamente. Ya puedes cerrar esta pestaña.",
+                'message' => "{$msg} Ya puedes cerrar esta pestaña.",
                 'returnUrl' => $returnUrl,
             ]);
         } catch (Throwable $e) {
@@ -231,6 +319,7 @@ class DriveAccountController extends Controller
                 'last_test_status' => 'error',
                 'last_test_message' => $e->getMessage(),
             ]);
+            BackupNotificationService::notificarEventoDrive($account->fresh(), false, $e->getMessage());
 
             return view('backups.drive.oauth-result', [
                 'success' => false,

@@ -52,7 +52,7 @@
                 <th>Estado</th>
                 <th>Archivo / Tamaño</th>
                 <th>Duración</th>
-                <th>Google Drive</th>
+                <th>Entrega (Drive / Correo)</th>
                 <th class="text-center w-1">Acciones</th>
             </tr>
         </thead>
@@ -107,15 +107,25 @@
                     </span>
                 </td>
                 <td>
-                    @if($exec->drive_web_view_link)
-                        <a href="{{ $exec->drive_web_view_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success">
-                            <i class="ti ti-brand-google-drive me-1"></i>Abrir Archivo
-                        </a>
-                    @elseif($exec->driveAccount)
-                        <span class="text-secondary small">{{ $exec->driveAccount->name }} (No subido)</span>
-                    @else
-                        <span class="text-secondary small">—</span>
-                    @endif
+                    <div class="d-flex flex-column gap-1">
+                        @if($exec->drive_web_view_link)
+                            <a href="{{ $exec->drive_web_view_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success py-0 px-2">
+                                <i class="ti ti-brand-google-drive me-1"></i>Abrir en Drive
+                            </a>
+                        @endif
+                        @if($exec->email_sent)
+                            <span class="badge bg-blue-lt text-blue" title="Enviado a: {{ $exec->email_recipients }}">
+                                <i class="ti ti-mail-check me-1"></i>Correo enviado
+                            </span>
+                        @elseif($exec->email_error)
+                            <span class="badge bg-red-lt text-red" title="{{ $exec->email_error }}">
+                                <i class="ti ti-mail-x me-1"></i>Error correo
+                            </span>
+                        @endif
+                        @if(!$exec->drive_web_view_link && !$exec->email_sent && !$exec->email_error)
+                            <span class="text-secondary small">—</span>
+                        @endif
+                    </div>
                 </td>
                 <td class="text-center">
                     <div class="btn-list flex-nowrap justify-content-center">

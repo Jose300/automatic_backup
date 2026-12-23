@@ -38,6 +38,28 @@ class UpdateBackupProjectRequest extends FormRequest
             'drive_account_id' => ['nullable', 'exists:drive_accounts,id'],
             'drive_folder_id' => ['nullable', 'string', 'max:255'],
             'drive_folder_name' => ['nullable', 'string', 'max:255'],
+            'send_email' => ['nullable', 'boolean'],
+            'email_recipients' => [
+                'nullable',
+                'string',
+                'max:500',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $sendEmail = filter_var($this->input('send_email'), FILTER_VALIDATE_BOOLEAN);
+                    if ($sendEmail && !filled($value)) {
+                        $fail('Debe indicar al menos un correo electrónico destinatario cuando el envío por correo está activado.');
+                        return;
+                    }
+                    if (filled($value)) {
+                        $parts = array_filter(array_map('trim', preg_split('/[,;\s]+/', (string) $value) ?: []));
+                        foreach ($parts as $email) {
+                            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                                $fail("El correo electrónico «{$email}» no tiene un formato válido.");
+                                return;
+                            }
+                        }
+                    }
+                },
+            ],
             'keep_local_copy' => ['nullable', 'boolean'],
             'retention_count' => ['nullable', 'integer', 'min:0', 'max:365'],
 
@@ -60,6 +82,22 @@ class UpdateBackupProjectRequest extends FormRequest
             'timezone' => ['nullable', 'timezone:all'],
             'is_active' => ['nullable', 'boolean'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            $hasDrive = filled($this->input('drive_account_id'));
+            $hasEmail = filter_var($this->input('send_email'), FILTER_VALIDATE_BOOLEAN);
+            $hasLocal = filter_var($this->input('keep_local_copy'), FILTER_VALIDATE_BOOLEAN);
+
+            if (!$hasDrive && !$hasEmail && !$hasLocal) {
+                $validator->errors()->add(
+                    'drive_account_id',
+                    'Debe configurar al menos un destino de entrega: Google Drive, Envío por Correo Electrónico o Copia Local.'
+                );
+            }
+        });
     }
 
     public function messages(): array

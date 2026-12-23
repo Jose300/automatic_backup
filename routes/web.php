@@ -16,9 +16,7 @@ Route::get('/respaldos/drive/callback', [App\Http\Controllers\Backups\DriveAccou
     ->name('respaldos.drive.callback');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
@@ -26,10 +24,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/perfil', [App\Http\Controllers\ProfileController::class, 'index'])->name('perfil.index');
     Route::put('/perfil', [App\Http\Controllers\ProfileController::class, 'update'])->name('perfil.update');
 
+    // Centro de Notificaciones In-App
+    Route::prefix('notificaciones')->name('notificaciones.')->group(function () {
+        Route::get('/', [App\Http\Controllers\NotificacionController::class, 'index'])->name('index');
+        Route::get('/recent', [App\Http\Controllers\NotificacionController::class, 'recent'])->name('recent');
+        Route::post('/mark-all-read', [App\Http\Controllers\NotificacionController::class, 'markAllAsRead'])->name('mark-all-read');
+        Route::post('/clear-all', [App\Http\Controllers\NotificacionController::class, 'clearAll'])->name('clear-all');
+        Route::post('/simular', [App\Http\Controllers\NotificacionController::class, 'simulate'])->name('simulate');
+        Route::get('/{id}/detalle', [App\Http\Controllers\NotificacionController::class, 'showDetalle'])->name('detalle');
+        Route::post('/{id}/read', [App\Http\Controllers\NotificacionController::class, 'markAsRead'])->name('read');
+        Route::delete('/{id}', [App\Http\Controllers\NotificacionController::class, 'destroy'])->name('destroy');
+    });
+
     // Cuentas de Google Drive (Sección independiente para múltiples cuentas)
     Route::get('/google-drive', [App\Http\Controllers\Backups\DriveAccountController::class, 'index'])
         ->middleware('permission:ver-respaldos')
         ->name('drive.index');
+    Route::get('/google-drive/data', [App\Http\Controllers\Backups\DriveAccountController::class, 'data'])
+        ->middleware('permission:ver-respaldos')
+        ->name('drive.data');
 
     // Respaldos de Bases de Datos (SSH + Google Drive + Programación Automática)
     Route::prefix('respaldos')->name('respaldos.')->group(function () {
@@ -38,6 +51,10 @@ Route::middleware('auth')->group(function () {
             ->name('index');
 
         // Proyectos de respaldo
+        Route::get('/proyectos/estados', [App\Http\Controllers\Backups\BackupProjectController::class, 'statuses'])
+            ->middleware('permission:ver-respaldos')
+            ->name('proyectos.statuses');
+
         Route::post('/proyectos', [App\Http\Controllers\Backups\BackupProjectController::class, 'store'])
             ->middleware('permission:crear-respaldos')
             ->name('proyectos.store');

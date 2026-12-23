@@ -8,6 +8,7 @@ use App\Http\Requests\Backups\UpdateBackupProjectRequest;
 use App\Models\BackupExecution;
 use App\Models\BackupProject;
 use App\Models\DriveAccount;
+use App\Services\BackupNotificationService;
 use App\Services\Backups\BackupRunnerService;
 use App\Services\Backups\GoogleDriveService;
 use App\Services\Backups\SshDatabaseService;
@@ -108,6 +109,42 @@ class BackupProjectController extends Controller
         ));
     }
 
+    /**
+     * Lightweight live status snapshot for real-time row & badge updates without page reload.
+     */
+    public function statuses(): JsonResponse
+    {
+        $projects = BackupProject::with('latestExecution')->get()->map(function (BackupProject $p) {
+            $exec = $p->latestExecution;
+            return [
+                'id' => $p->id,
+                'last_connection_status' => $p->last_connection_status,
+                'last_connection_message' => $p->last_connection_message,
+                'last_connection_checked_human' => $p->last_connection_checked_at?->diffForHumans(),
+                'schedule_enabled' => $p->schedule_enabled,
+                'schedule_summary' => $p->schedule_summary,
+                'next_run_short' => $p->next_run_at?->format('d/m H:i'),
+                'latest_execution' => $exec ? [
+                    'id' => $exec->id,
+                    'status' => $exec->status,
+                    'status_badge' => $exec->status_badge,
+                    'created_at_short' => $exec->created_at->format('d/m H:i'),
+                    'drive_web_view_link' => $exec->drive_web_view_link,
+                ] : null,
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'counts' => [
+                'projects' => BackupProject::count(),
+                'executions' => BackupExecution::count(),
+                'scheduled' => BackupProject::where('schedule_enabled', true)->count(),
+            ],
+            'projects' => $projects,
+        ]);
+    }
+
     public function store(StoreBackupProjectRequest $request): JsonResponse|RedirectResponse
     {
         $data = $this->extractProjectData($request->validated(), true);
@@ -154,6 +191,8 @@ class BackupProjectController extends Controller
                 'drive_account_id' => $project->drive_account_id,
                 'drive_folder_id' => $project->drive_folder_id,
                 'drive_folder_name' => $project->drive_folder_name,
+                'send_email' => $project->send_email,
+                'email_recipients' => $project->email_recipients,
                 'keep_local_copy' => $project->keep_local_copy,
                 'retention_count' => $project->retention_count,
                 'schedule_enabled' => $project->schedule_enabled,
@@ -364,6 +403,10 @@ class BackupProjectController extends Controller
         $project->last_connection_message = $result['summary'];
         $project->saveQuietly();
 
+        if (!$result['success']) {
+            BackupNotificationService::notificarErrorConexion($project, (string) ($result['summary'] ?? 'Error de conexión remota.'));
+        }
+
         return response()->json($result);
     }
 
@@ -384,10 +427,15 @@ class BackupProjectController extends Controller
             'execution' => [
                 'id' => $execution->id,
                 'status' => $execution->status,
+                'status_badge' => $execution->status_badge,
+                'created_at_short' => $execution->created_at->format('d/m H:i'),
                 'file_name' => $execution->file_name,
                 'formatted_size' => $execution->formatted_size,
                 'duration_seconds' => $execution->duration_seconds,
                 'drive_web_view_link' => $execution->drive_web_view_link,
+                'email_sent' => $execution->email_sent,
+                'email_recipients' => $execution->email_recipients,
+                'email_error' => $execution->email_error,
                 'output_log' => $execution->output_log,
                 'error_message' => $execution->error_message,
             ],
@@ -476,6 +524,8 @@ class BackupProjectController extends Controller
             'drive_account_id' => !empty($validated['drive_account_id']) ? (int) $validated['drive_account_id'] : null,
             'drive_folder_id' => filled($validated['drive_folder_id'] ?? null) ? trim($validated['drive_folder_id']) : null,
             'drive_folder_name' => filled($validated['drive_folder_name'] ?? null) ? trim($validated['drive_folder_name']) : null,
+            'send_email' => filter_var($validated['send_email'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'email_recipients' => filled($validated['email_recipients'] ?? null) ? trim($validated['email_recipients']) : null,
             'keep_local_copy' => filter_var($validated['keep_local_copy'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'retention_count' => (int) ($validated['retention_count'] ?? 7),
             'schedule_enabled' => filter_var($validated['schedule_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),

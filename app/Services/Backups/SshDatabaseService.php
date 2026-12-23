@@ -354,18 +354,20 @@ class SshDatabaseService
             ? 'all_databases'
             : (preg_replace('/[^a-zA-Z0-9_-]+/', '_', $project->db_name) ?: 'db');
         $timestamp = now()->format('Ymd_His');
-        $extension = $useGzip ? 'sql.gz' : 'sql';
-        $fileName = strtolower("{$safeProjectSlug}_{$safeDbSlug}_{$timestamp}.{$extension}");
+        $baseSqlName = strtolower("{$safeProjectSlug}_{$safeDbSlug}_{$timestamp}.sql");
+        $fileName = $useGzip ? "{$baseSqlName}.gz" : $baseSqlName;
         $localPath = rtrim($localDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $fileName;
 
         $remoteTempToken = bin2hex(random_bytes(8));
-        $remoteTempFile = "/tmp/ab_backup_{$project->id}_{$remoteTempToken}.{$extension}";
-        $remoteErrFile = "/tmp/ab_backup_{$project->id}_{$remoteTempToken}.err";
+        $remoteTempDir = "/tmp/ab_backup_{$project->id}_{$remoteTempToken}";
+        $remoteSqlFile = "{$remoteTempDir}/{$baseSqlName}";
+        $remoteTempFile = $useGzip ? "{$remoteSqlFile}.gz" : $remoteSqlFile;
+        $remoteErrFile = "{$remoteTempDir}/dump.err";
 
         try {
             $log("Iniciando volcado de base de datos «{$project->db_name}» ({$project->db_engine}) con {$binaries['dump_bin']}...");
 
-            $dumpCmd = $this->buildDumpCommand($project, $binaries['dump_bin'], $binaries['gzip_bin'], $useGzip, $remoteTempFile, $remoteErrFile);
+            $dumpCmd = $this->buildDumpCommand($project, $binaries['dump_bin'], $binaries['gzip_bin'], $useGzip, $remoteTempDir, $remoteSqlFile, $remoteErrFile);
             $res = $this->execQuiet($sftp, $dumpCmd, 1800);
 
             $remoteErr = trim((string) $this->execQuiet($sftp, 'cat ' . $this->posixQuote($remoteErrFile) . ' 2>/dev/null || true', 15)['stdout']);
@@ -409,7 +411,7 @@ class SshDatabaseService
             try {
                 $this->execQuiet(
                     $sftp,
-                    'rm -f ' . $this->posixQuote($remoteTempFile) . ' ' . $this->posixQuote($remoteErrFile),
+                    'rm -rf ' . $this->posixQuote($remoteTempDir),
                     15
                 );
             } catch (Throwable) {
@@ -654,21 +656,23 @@ class SshDatabaseService
     }
 
     /**
-     * Build safe remote dump shell command with proper pipefail error handling.
+     * Build safe remote dump shell command embedding the real .sql filename inside .gz headers.
      */
     protected function buildDumpCommand(
         BackupProject $project,
         string $dumpBin,
         ?string $gzipBin,
         bool $useGzip,
-        string $remoteTempFile,
+        string $remoteTempDir,
+        string $remoteSqlFile,
         string $remoteErrFile
     ): string {
         $dbHost = $this->posixQuote($project->db_host);
         $dbPort = (int) $project->db_port;
         $dbUser = $this->posixQuote($project->db_username);
         $dbPassword = $this->posixQuote((string) ($project->db_password ?? ''));
-        $remoteOut = $this->posixQuote($remoteTempFile);
+        $remoteDir = $this->posixQuote($remoteTempDir);
+        $remoteSql = $this->posixQuote($remoteSqlFile);
         $remoteErr = $this->posixQuote($remoteErrFile);
 
         if ($project->db_engine === 'postgresql') {
@@ -713,12 +717,12 @@ class SshDatabaseService
         }
 
         if ($useGzip && $gzipBin) {
-            // Use bash pipefail when available; fallback checks temp err & dump status cleanly
-            $inner = sprintf('umask 077; set -o pipefail; %s | %s -c > %s', $coreDump, $gzipBin, $remoteOut);
+            // Write named .sql first, then gzip it so the .gz header stores the exact .sql filename & timestamp
+            $inner = sprintf('umask 077; mkdir -p %s && %s > %s && %s -f %s', $remoteDir, $coreDump, $remoteSql, $gzipBin, $remoteSql);
             return 'bash -c ' . $this->posixQuote($inner);
         }
 
-        return sprintf('umask 077; %s > %s', $coreDump, $remoteOut);
+        return sprintf('umask 077; mkdir -p %s && %s > %s', $remoteDir, $coreDump, $remoteSql);
     }
 
     /**

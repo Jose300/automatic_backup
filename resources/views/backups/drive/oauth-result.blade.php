@@ -8,7 +8,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 </head>
 <body class="d-flex flex-column bg-light" style="min-height: 100vh;">
-    <div class="page page-center my-auto py-4">
+    <div id="oauth-result-root"
+         class="page page-center my-auto py-4"
+         data-success="{{ $success ? '1' : '0' }}"
+         data-message="{{ $message }}">
         <div class="container-tight">
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-4 text-center">
@@ -40,34 +43,6 @@
         </div>
     </div>
 
-    <script>
-        (function () {
-            const payload = {
-                type: 'drive-oauth-complete',
-                success: @json((bool) $success),
-                message: @json($message),
-            };
-
-            try {
-                if (window.opener && !window.opener.closed) {
-                    window.opener.postMessage(payload, '*');
-                }
-            } catch (e) {
-                // Cross-origin opener notification fallback
-            }
-
-            document.getElementById('btn-close-tab')?.addEventListener('click', function () {
-                window.close();
-            });
-
-            @if($success)
-            setTimeout(function () {
-                if (window.opener && !window.opener.closed) {
-                    window.close();
-                }
-            }, 2500);
-            @endif
-        })();
-    </script>
+    <script src="{{ asset('js/drive-oauth-result.js') }}?v={{ filemtime(public_path('js/drive-oauth-result.js')) }}"></script>
 </body>
 </html>

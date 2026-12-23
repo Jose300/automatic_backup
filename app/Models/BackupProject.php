@@ -37,6 +37,8 @@ class BackupProject extends Model
         'drive_account_id',
         'drive_folder_id',
         'drive_folder_name',
+        'send_email',
+        'email_recipients',
         'keep_local_copy',
         'retention_count',
         'schedule_enabled',
@@ -74,6 +76,7 @@ class BackupProject extends Model
             'schedule_day_of_week' => 'integer',
             'schedule_day_of_month' => 'integer',
             'compress_gzip' => 'boolean',
+            'send_email' => 'boolean',
             'keep_local_copy' => 'boolean',
             'schedule_enabled' => 'boolean',
             'is_active' => 'boolean',
@@ -118,6 +121,25 @@ class BackupProject extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Parse configured comma/semicolon-separated recipient emails.
+     *
+     * @return array<int, string>
+     */
+    public function parsedEmailRecipients(): array
+    {
+        if (!filled($this->email_recipients)) {
+            return [];
+        }
+
+        $parts = preg_split('/[,;\s]+/', (string) $this->email_recipients) ?: [];
+
+        return array_values(array_unique(array_filter(
+            array_map('trim', $parts),
+            fn (string $email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+        )));
     }
 
     public function getEngineMetaAttribute(): array

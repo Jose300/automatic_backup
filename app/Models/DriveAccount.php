@@ -68,10 +68,30 @@ class DriveAccount extends Model
     public function getStatusBadgeAttribute(): array
     {
         return match ($this->status) {
-            'activo' => ['class' => 'bg-green-lt text-green', 'label' => 'Conectada', 'icon' => 'ti-cloud-check'],
-            'error' => ['class' => 'bg-red-lt text-red', 'label' => 'Error', 'icon' => 'ti-cloud-off'],
-            'inactivo' => ['class' => 'bg-secondary-lt text-secondary', 'label' => 'Inactiva', 'icon' => 'ti-cloud-pause'],
-            default => ['class' => 'bg-yellow-lt text-yellow', 'label' => 'Pendiente OAuth', 'icon' => 'ti-cloud-exclamation'],
+            'activo' => [
+                'class' => 'bg-success text-white fw-semibold',
+                'label' => 'Conectada',
+                'icon' => 'ti-cloud-check',
+                'right_icon' => 'ti-checks',
+            ],
+            'error' => [
+                'class' => 'bg-danger text-white fw-semibold',
+                'label' => 'Error',
+                'icon' => 'ti-cloud-off',
+                'right_icon' => 'ti-x',
+            ],
+            'inactivo' => [
+                'class' => 'bg-secondary text-white fw-semibold',
+                'label' => 'Inactiva',
+                'icon' => 'ti-cloud-pause',
+                'right_icon' => 'ti-player-pause',
+            ],
+            default => [
+                'class' => 'bg-warning text-white fw-semibold',
+                'label' => 'Pendiente OAuth',
+                'icon' => 'ti-cloud-exclamation',
+                'right_icon' => 'ti-exclamation-mark',
+            ],
         };
     }
 

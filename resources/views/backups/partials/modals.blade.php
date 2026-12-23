@@ -167,14 +167,14 @@
                         </div>
                     </fieldset>
 
-                    {{-- SECCIÓN 4: Google Drive y Retención --}}
+                    {{-- SECCIÓN 4: Destinos de Entrega (Google Drive y/o Correo Electrónico) --}}
                     <fieldset class="backup-fieldset">
-                        <legend><i class="ti ti-brand-google-drive me-1"></i> 4. Destino en Google Drive y Retención</legend>
+                        <legend><i class="ti ti-send me-1"></i> 4. Destinos de Entrega (Google Drive y/o Correo Electrónico)</legend>
                         <div class="row g-3">
                             <div class="col-md-5">
-                                <label for="proj-drive-account" class="form-label">Cuenta de Google Drive</label>
+                                <label for="proj-drive-account" class="form-label">Cuenta de Google Drive (Opcional)</label>
                                 <select id="proj-drive-account" name="drive_account_id" class="form-select">
-                                    <option value="">-- Ninguna (solo copia local) --</option>
+                                    <option value="">-- No guardar en Google Drive --</option>
                                     @foreach($driveAccounts as $acc)
                                         <option value="{{ $acc->id }}">
                                             {{ $acc->name }} {{ $acc->google_email ? '(' . $acc->google_email . ')' : '(Pendiente OAuth)' }}
@@ -186,7 +186,7 @@
                                 </small>
                             </div>
                             <div class="col-md-7">
-                                <label for="proj-drive-folder-id" class="form-label">Carpeta Destino en Drive</label>
+                                <label for="proj-drive-folder-id" class="form-label">Carpeta Destino en Drive (Opcional)</label>
                                 <div class="input-group">
                                     <input type="text" id="proj-drive-folder-id" name="drive_folder_id" class="form-control font-monospace" placeholder="Ej: BackupsServidor/inversiones_kombi o URL de Drive" autocorrect="off" autocapitalize="none" spellcheck="false">
                                     <input type="hidden" id="proj-drive-folder-name" name="drive_folder_name" value="">
@@ -197,6 +197,24 @@
                                 <small class="form-hint" id="proj-drive-folder-label-hint">Acepta ruta (ej: <code>BackupsServidor/inversiones_kombi</code>), URL completa de Drive, ID o el botón «Elegir Carpeta».</small>
                             </div>
 
+                            <div class="col-12">
+                                <hr class="my-1">
+                            </div>
+
+                            <div class="col-md-5 d-flex align-items-center">
+                                <label class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" id="proj-send-email" name="send_email" value="1">
+                                    <span class="form-check-label fw-bold text-dark">
+                                        <i class="ti ti-mail text-primary me-1"></i>Enviar respaldo por correo electrónico
+                                    </span>
+                                </label>
+                            </div>
+                            <div class="col-md-7" id="email-recipients-wrapper">
+                                <label for="proj-email-recipients" class="form-label" id="proj-email-recipients-label">Correo(s) Destinatario(s)</label>
+                                <input type="text" id="proj-email-recipients" name="email_recipients" class="form-control" placeholder="Ej: correo@empresa.com (separe varios con coma)" autocorrect="off" autocapitalize="none" spellcheck="false">
+                                <small class="form-hint">Adjunta el respaldo automáticamente (hasta 20 MB) o envía el enlace de Google Drive si es mayor.</small>
+                            </div>
+
                             <div class="col-md-4">
                                 <label for="proj-retention-count" class="form-label">Retención (respaldos a conservar)</label>
                                 <input type="text" id="proj-retention-count" name="retention_count" class="form-control" inputmode="numeric" value="7">
@@ -205,7 +223,7 @@
                             <div class="col-md-8 d-flex align-items-center pt-md-3">
                                 <label class="form-check form-switch m-0">
                                     <input class="form-check-input" type="checkbox" id="proj-keep-local" name="keep_local_copy" value="1">
-                                    <span class="form-check-label fw-medium">Mantener también una copia local en el servidor además de Google Drive</span>
+                                    <span class="form-check-label fw-medium">Mantener también una copia local en el servidor</span>
                                 </label>
                             </div>
                         </div>
